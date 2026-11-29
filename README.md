@@ -664,3 +664,10 @@ Built with Flagsmith. Designed for developers.
 </div>
 
 
+
+### License
+
+VoiceFlags and its Playground are released under the [MIT License](LICENSE).
+
+DataFlow retains its [original license](dataflow/LICENSE).
+Flagsmith and other third-party dependencies retain their respective licenses.
