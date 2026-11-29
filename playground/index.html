@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoiceFlags Playground — Live Flagsmith Dashboard</title>
+
+  <style>
+    :root {
+      --accent: #4f46e5;
+      --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+      --accent-border: color-mix(in srgb, var(--accent) 32%, transparent);
+      --accent-strong: color-mix(in srgb, var(--accent) 85%, #000000);
+
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --text-subtle: #94a3b8;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.07);
+      --shadow-lg: 0 18px 40px rgba(15, 23, 42, 0.14);
+
+      --green: #16a34a;
+      --green-soft: rgba(22, 163, 74, 0.12);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.14);
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.12);
+
+      --radius: 14px;
+      --radius-sm: 10px;
+      --transition: 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1a2335;
+      --border: #243047;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-subtle: #64748b;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.38);
+      --shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.55);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      transition: background-color var(--transition), color var(--transition);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Announcement Banner (Flag: announcement_banner) */
+    .announcement-banner {
+      background: linear-gradient(90deg, var(--accent), var(--accent-strong));
+      color: #ffffff;
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 13.5px;
+      font-weight: 500;
+      text-align: center;
+      transition: background var(--transition);
+    }
+
+    .announcement-banner.hidden {
+      display: none;
+    }
+
+    .banner-pill {
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+    }
+
+    /* Top Header */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      transition: background-color var(--transition), border-color var(--transition);
+    }
+
+    .topbar-inner {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 35%, transparent);
+      transition: background-color var(--transition), box-shadow var(--transition);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .topbar-status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      transition: all var(--transition);
+    }
+
+    .pill-env-dev {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent);
+    }
+
+    .pill-env-prod {
+      background: var(--amber-soft);
+      border-color: rgba(217, 119, 6, 0.35);
+      color: var(--amber);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--amber);
+      flex-shrink: 0;
+    }
+
+    .dot.connected {
+      background: var(--green);
+      box-shadow: 0 0 0 3px var(--green-soft);
+    }
+
+    .dot.error {
+      background: var(--red);
+      box-shadow: 0 0 0 3px var(--red-soft);
+    }
+
+    /* Main Workspace Grid */
+    .container {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 330px;
+      gap: 22px;
+      align-items: start;
+    }
+
+    .main-col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      min-width: 0;
+    }
+
+    /* Section Header */
+    .page-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .page-head h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+    }
+
+    .page-head p {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .accent-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 13px;
+      border-radius: var(--radius-sm);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: all var(--transition);
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid var(--surface);
+      box-shadow: 0 0 0 1px var(--accent-border);
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      transition: background-color var(--transition), border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.1px;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .kpi-card {
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--accent);
+      opacity: 0.9;
+      transition: background-color var(--transition);
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.6px;
+      margin: 6px 0 4px;
+    }
+
+    .kpi-delta {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--green);
+    }
+
+    .kpi-delta.accent {
+      color: var(--accent);
+    }
+
+    /* Analytics Charts Section (Flag: analytics_panel) */
+    .analytics-grid {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 16px;
+    }
+
+    .analytics-grid.hidden {
+      display: none;
+    }
+
+    .analytics-hidden-notice {
+      display: none;
+      padding: 16px 18px;
+      border-radius: var(--radius);
+      border: 1px dashed var(--border);
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-size: 13px;
+      text-align: center;
+    }
+
+    .analytics-hidden-notice.visible {
+      display: block;
+    }
+
+    .chart-wrap {
+      width: 100%;
+      height: 210px;
+    }
+
+    .chart-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+
+    .chart-grid-line {
+      stroke: var(--border);
+      stroke-width: 1;
+      stroke-dasharray: 3 3;
+    }
+
+    .chart-axis-text {
+      fill: var(--text-subtle);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .chart-line {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      transition: stroke var(--transition);
+    }
+
+    .chart-area {
+      fill: var(--accent);
+      opacity: 0.14;
+      transition: fill var(--transition);
+    }
+
+    .chart-dot {
+      fill: var(--surface);
+      stroke: var(--accent);
+      stroke-width: 2.5;
+      transition: stroke var(--transition), fill var(--transition);
+    }
+
+    .bar-rect {
+      fill: var(--accent);
+      rx: 6;
+      transition: fill var(--transition), opacity var(--transition);
+    }
+
+    .bar-rect.secondary {
+      opacity: 0.65;
+    }
+
+    /* Recent Activity Table */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      padding: 9px 10px;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 11px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .status-chip {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .status-chip.ok {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    /* Right Sidebar: Live Flagsmith State Inspector (Read-Only) */
+    .sidebar {
+      position: sticky;
+      top: 84px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .flag-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .flag-item {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease, background-color var(--transition);
+    }
+
+    .flag-item.changed {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .flag-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .flag-name {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .flag-state {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+    }
+
+    .flag-state.on {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .flag-state.off {
+      background: rgba(100, 116, 139, 0.16);
+      color: var(--text-muted);
+    }
+
+    .flag-state.missing {
+      background: var(--amber-soft);
+      color: var(--amber);
+    }
+
+    .flag-meta {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .flag-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      max-width: 150px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .sync-meta {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .sync-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .sync-row strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .readonly-note {
+      margin-top: 10px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      line-height: 1.45;
+    }
+
+    .error-alert {
+      display: none;
+      margin-bottom: 12px;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      background: var(--red-soft);
+      border: 1px solid rgba(220, 38, 38, 0.35);
+      color: var(--red);
+      font-size: 12px;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .error-alert.visible {
+      display: block;
+    }
+
+    .other-flags-wrap {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      display: none;
+    }
+
+    .other-flags-wrap.visible {
+      display: block;
+    }
+
+    .other-flags-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .other-flags-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .mini-flag-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text-muted);
+    }
+
+    .mini-flag-chip.on {
+      border-color: rgba(22, 163, 74, 0.35);
+      color: var(--green);
+      background: var(--green-soft);
+    }
+
+    /* Floating Support Chat Widget (Flag: chat_widget) */
+    .chat-widget {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .chat-widget.hidden {
+      display: none;
+    }
+
+    .chat-panel {
+      width: 310px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      display: none;
+    }
+
+    .chat-panel.open {
+      display: block;
+    }
+
+    .chat-head {
+      background: var(--accent);
+      color: #ffffff;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background-color var(--transition);
+    }
+
+    .chat-head h4 {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .chat-head span {
+      font-size: 11.5px;
+      opacity: 0.9;
+    }
+
+    .chat-close {
+      background: none;
+      border: none;
+      color: #ffffff;
+      font-size: 20px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .chat-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: 220px;
+      overflow-y: auto;
+      font-size: 13px;
+    }
+
+    .chat-bubble {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 9px 11px;
+      border-radius: 10px;
+      max-width: 88%;
+    }
+
+    .chat-bubble.user {
+      align-self: flex-end;
+      background: var(--accent);
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    .chat-form {
+      display: flex;
+      gap: 6px;
+      padding: 10px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+
+    .chat-input {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      outline: none;
+    }
+
+    .chat-input:focus {
+      border-color: var(--accent);
+    }
+
+    .chat-send {
+      padding: 7px 12px;
+      border: none;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--transition);
+    }
+
+    .chat-fab {
+      height: 52px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: none;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      box-shadow: 0 12px 28px color-mix(in srgb, var(--accent) 42%, transparent);
+      transition: transform var(--transition), background-color var(--transition), box-shadow var(--transition);
+    }
+
+    .chat-fab:hover {
+      transform: translateY(-2px);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1120px) {
+      .container {
+        grid-template-columns: 1fr;
+      }
+      .sidebar {
+        position: static;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .analytics-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .container {
+        padding: 16px;
+      }
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Flag 2: announcement_banner -->
+  <div class="announcement-banner hidden" id="announcementBanner" role="status">
+    <span class="banner-pill">Live Notice</span>
+    <span id="announcementText">New Q4 release is rolling out now — controlled live via Flagsmith and VoiceFlags.</span>
+  </div>
+
+  <!-- Top Header Bar -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+            <line x1="4" y1="22" x2="4" y2="15"></line>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">VoiceFlags Playground</div>
+          <div class="brand-sub">SaaS Analytics Demo · Controlled by Self-Hosted Flagsmith</div>
+        </div>
+      </div>
+
+      <div class="topbar-status">
+        <span class="pill pill-env-dev" id="envBadge">Environment: Loading...</span>
+        <span class="pill" id="connectionPill">
+          <span class="dot" id="connectionDot"></span>
+          <span id="connectionText">Connecting to Flagsmith...</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="container">
+    <div class="main-col">
+
+      <!-- Page Heading -->
+      <section class="page-head">
+        <div>
+          <h1>Analytics Overview</h1>
+          <p>Sample SaaS telemetry with real-time UI features governed by Flagsmith.</p>
+        </div>
+        <div class="accent-badge">
+          <span class="swatch" aria-hidden="true"></span>
+          <span id="themeAccentSummary">Theme: Light · Accent: Default</span>
+        </div>
+      </section>
+
+      <!-- KPI Summary Cards (Sample SaaS Data) -->
+      <section class="kpi-grid" aria-label="Key Performance Metrics">
+        <article class="card kpi-card">
+          <div class="kpi-label">Monthly Revenue</div>
+          <div class="kpi-value">$84,920</div>
+          <div class="kpi-delta">+14.2% vs last month</div>
+        </article>
+        <article class="card kpi-card">
+          <div class="kpi-label">Active Workspaces</div>
+          <div class="kpi-value">1,482</div>
+          <div class="kpi-delta">+9.6% this week</div>
+        </article>
+        <article class="card kpi-card">
+          <div class="kpi-label">Conversion Rate</div>
+          <div class="kpi-value">4.86%</div>
+          <div class="kpi-delta accent">+0.72 pts</div>
+        </article>
+        <article class="card kpi-card">
+          <div class="kpi-label">API Uptime</div>
+          <div class="kpi-value">99.98%</div>
+          <div class="kpi-delta">30-day rolling avg</div>
+        </article>
+      </section>
+
+      <!-- Flag 3: analytics_panel -->
+      <section class="analytics-grid hidden" id="analyticsPanel" aria-label="Analytics Charts">
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Monthly Recurring Revenue</h2>
+              <p class="card-sub">Sample 7-month growth trajectory (USD)</p>
+            </div>
+            <span class="status-chip">Live Styled</span>
+          </div>
+          <div class="chart-wrap">
+            <svg class="chart-svg" id="revenueChart" viewBox="0 0 480 200" preserveAspectRatio="none"></svg>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Signups by Channel</h2>
+              <p class="card-sub">Sample weekly acquisition mix</p>
+            </div>
+            <span class="status-chip">Weekly</span>
+          </div>
+          <div class="chart-wrap">
+            <svg class="chart-svg" id="channelChart" viewBox="0 0 320 200" preserveAspectRatio="none"></svg>
+          </div>
+        </article>
+      </section>
+
+      <div class="analytics-hidden-notice visible" id="analyticsHiddenNotice">
+        Analytics charts are currently hidden because the Flagsmith feature flag
+        <strong>analytics_panel</strong> is disabled in this environment.
+      </div>
+
+      <!-- Sample Recent Activity Table -->
+      <section class="card" aria-label="Recent Workspace Activity">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Recent Workspace Events</h2>
+            <p class="card-sub">Sample SaaS billing &amp; deployment activity</p>
+          </div>
+          <span class="status-chip ok">Sample Data</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Workspace</th>
+                <th>Plan</th>
+                <th>Event</th>
+                <th>Status</th>
+                <th>Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Northstar Labs</td>
+                <td>Enterprise</td>
+                <td>Upgraded seats (25 &rarr; 40)</td>
+                <td><span class="status-chip ok">Completed</span></td>
+                <td>4m ago</td>
+              </tr>
+              <tr>
+                <td>Cloudloom Systems</td>
+                <td>Growth</td>
+                <td>Enabled SSO Integration</td>
+                <td><span class="status-chip">Active</span></td>
+                <td>19m ago</td>
+              </tr>
+              <tr>
+                <td>Veloce Analytics</td>
+                <td>Pro</td>
+                <td>Exported Monthly Report</td>
+                <td><span class="status-chip ok">Completed</span></td>
+                <td>41m ago</td>
+              </tr>
+              <tr>
+                <td>Kiteworks Studio</td>
+                <td>Growth</td>
+                <td>Provisioned Staging Webhook</td>
+                <td><span class="status-chip">Active</span></td>
+                <td>1h ago</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Right Sidebar: Read-Only Live Flagsmith Feature Flag Inspector -->
+    <aside class="sidebar" aria-label="Live Flagsmith Feature States">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Flagsmith Live Flags</h2>
+            <p class="card-sub">Auto-polling every 2 seconds</p>
+          </div>
+          <span class="status-chip" id="pollCounterChip">Syncing</span>
+        </div>
+
+        <div class="error-alert" id="flagsmithErrorBox" role="alert"></div>
+
+        <div class="flag-list" id="flagList"></div>
+
+        <div class="other-flags-wrap" id="otherFlagsWrap">
+          <div class="other-flags-title">Other Flags in Environment</div>
+          <div class="other-flags-chips" id="otherFlagsChips"></div>
+        </div>
+
+        <div class="sync-meta">
+          <div class="sync-row">
+            <span>Environment</span>
+            <strong id="metaEnv">--</strong>
+          </div>
+          <div class="sync-row">
+            <span>Instance Port</span>
+            <strong id="metaPort">--</strong>
+          </div>
+          <div class="sync-row">
+            <span>Last Synced</span>
+            <strong id="metaLastSync">--</strong>
+          </div>
+        </div>
+
+        <div class="readonly-note">
+          Read-only view from Flagsmith's Environment Evaluation API. No local bypass toggles exist — speak commands to <strong>VoiceFlags</strong> to update these flags live.
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- Flag 4: chat_widget -->
+  <div class="chat-widget hidden" id="chatWidget">
+    <div class="chat-panel" id="chatPanel" role="dialog" aria-label="Support Chat">
+      <div class="chat-head">
+        <div>
+          <h4>Live Support</h4>
+          <span>Controlled by chat_widget flag</span>
+        </div>
+        <button class="chat-close" id="chatCloseBtn" type="button" aria-label="Close chat">&times;</button>
+      </div>
+      <div class="chat-body" id="chatMessages">
+        <div class="chat-bubble">
+          Hi there! This support widget appeared automatically because <strong>chat_widget</strong> is enabled in Flagsmith.
+        </div>
+      </div>
+      <form class="chat-form" id="chatForm">
+        <input class="chat-input" id="chatInput" type="text" placeholder="Type a sample message..." autocomplete="off" />
+        <button class="chat-send" type="submit">Send</button>
+      </form>
+    </div>
+
+    <button class="chat-fab" id="chatFab" type="button" aria-expanded="false">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+      </svg>
+      <span>Support Chat</span>
+    </button>
+  </div>
+
+  <script>
+    (function () {
+      const POLL_INTERVAL_MS = 2000;
+      const DEFAULT_ACCENT = "#4f46e5";
+      const DEFAULT_BANNER_TEXT = "New release rollout active — this banner is controlled in real time by Flagsmith and VoiceFlags.";
+
+      const TRACKED_FLAGS = [
+        { key: "dark_mode", desc: "Light / Dark theme" },
+        { key: "announcement_banner", desc: "Top notification bar" },
+        { key: "analytics_panel", desc: "Revenue & channel charts" },
+        { key: "chat_widget", desc: "Floating support widget" },
+        { key: "accent_color", desc: "Remote config accent colour" }
+      ];
+
+      // Curated colour presets for natural spoken colour names
+      const COLOR_PRESETS = {
+        blue: "#2563eb",
+        indigo: "#4f46e5",
+        purple: "#7c3aed",
+        violet: "#7c3aed",
+        green: "#16a34a",
+        emerald: "#10b981",
+        teal: "#0d9488",
+        cyan: "#0891b2",
+        sky: "#0284c7",
+        orange: "#ea580c",
+        amber: "#d97706",
+        yellow: "#ca8a04",
+        red: "#dc2626",
+        rose: "#e11d48",
+        pink: "#db2777",
+        slate: "#475569"
+      };
+
+      const els = {
+        banner: document.getElementById("announcementBanner"),
+        bannerText: document.getElementById("announcementText"),
+        envBadge: document.getElementById("envBadge"),
+        connectionDot: document.getElementById("connectionDot"),
+        connectionText: document.getElementById("connectionText"),
+        themeAccentSummary: document.getElementById("themeAccentSummary"),
+        analyticsPanel: document.getElementById("analyticsPanel"),
+        analyticsHiddenNotice: document.getElementById("analyticsHiddenNotice"),
+        revenueChart: document.getElementById("revenueChart"),
+        channelChart: document.getElementById("channelChart"),
+        flagList: document.getElementById("flagList"),
+        flagsmithErrorBox: document.getElementById("flagsmithErrorBox"),
+        otherFlagsWrap: document.getElementById("otherFlagsWrap"),
+        otherFlagsChips: document.getElementById("otherFlagsChips"),
+        pollCounterChip: document.getElementById("pollCounterChip"),
+        metaEnv: document.getElementById("metaEnv"),
+        metaPort: document.getElementById("metaPort"),
+        metaLastSync: document.getElementById("metaLastSync"),
+        chatWidget: document.getElementById("chatWidget"),
+        chatPanel: document.getElementById("chatPanel"),
+        chatFab: document.getElementById("chatFab"),
+        chatCloseBtn: document.getElementById("chatCloseBtn"),
+        chatForm: document.getElementById("chatForm"),
+        chatInput: document.getElementById("chatInput"),
+        chatMessages: document.getElementById("chatMessages")
+      };
+
+      let previousSnapshot = {};
+      let pollInFlight = false;
+
+      // Render crisp sample SVG charts once (styled dynamically via CSS --accent)
+      function renderSampleCharts() {
+        // 1. Revenue Line & Area Chart
+        const months = ["May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov"];
+        const values = [48, 55, 59, 66, 71, 78, 85];
+        const maxVal = 100;
+        const padL = 36, padR = 16, padT = 16, padB = 28;
+        const w = 480, h = 200;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+
+        let svgHtml = "";
+        [25, 50, 75, 100].forEach(tick => {
+          const y = padT + plotH - (tick / maxVal) * plotH;
+          svgHtml += `<line class="chart-grid-line" x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}"></line>`;
+          svgHtml += `<text class="chart-axis-text" x="${padL - 8}" y="${y + 4}" text-anchor="end">$${tick}k</text>`;
+        });
+
+        const coords = values.map((v, i) => {
+          const x = padL + (i / (values.length - 1)) * plotW;
+          const y = padT + plotH - (v / maxVal) * plotH;
+          return { x, y, label: months[i] };
+        });
+
+        const linePoints = coords.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+        const areaPath =
+          `M ${coords[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} ` +
+          coords.map(p => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ") +
+          ` L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+
+        svgHtml += `<path class="chart-area" d="${areaPath}"></path>`;
+        svgHtml += `<polyline class="chart-line" points="${linePoints}"></polyline>`;
+
+        coords.forEach(p => {
+          svgHtml += `<circle class="chart-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5"></circle>`;
+          svgHtml += `<text class="chart-axis-text" x="${p.x.toFixed(1)}" y="${h - 8}" text-anchor="middle">${p.label}</text>`;
+        });
+        els.revenueChart.innerHTML = svgHtml;
+
+        // 2. Signups by Channel Bar Chart
+        const channels = [
+          { name: "Organic", val: 84 },
+          { name: "Direct", val: 62 },
+          { name: "Referral", val: 48 },
+          { name: "Partner", val: 36 }
+        ];
+        const bw = 320, bh = 200;
+        const bPadL = 16, bPadR = 16, bPadT = 22, bPadB = 30;
+        const bPlotW = bw - bPadL - bPadR;
+        const bPlotH = bh - bPadT - bPadB;
+        const slot = bPlotW / channels.length;
+        const barWidth = 38;
+
+        let barSvg = "";
+        channels.forEach((ch, idx) => {
+          const barH = (ch.val / 100) * bPlotH;
+          const x = bPadL + idx * slot + (slot - barWidth) / 2;
+          const y = bPadT + bPlotH - barH;
+          const cls = idx % 2 === 1 ? "bar-rect secondary" : "bar-rect";
+          barSvg += `<rect class="${cls}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barWidth}" height="${barH.toFixed(1)}"></rect>`;
+          barSvg += `<text class="chart-axis-text" x="${(x + barWidth / 2).toFixed(1)}" y="${(y - 6).toFixed(1)}" text-anchor="middle">${ch.val}</text>`;
+          barSvg += `<text class="chart-axis-text" x="${(x + barWidth / 2).toFixed(1)}" y="${bh - 10}" text-anchor="middle">${ch.name}</text>`;
+        });
+        els.channelChart.innerHTML = barSvg;
+      }
+
+      function resolveAccentColor(rawValue) {
+        if (rawValue === null || rawValue === undefined) {
+          return { css: DEFAULT_ACCENT, label: "Default" };
+        }
+        const trimmed = String(rawValue).trim();
+        if (!trimmed) {
+          return { css: DEFAULT_ACCENT, label: "Default" };
+        }
+        const lower = trimmed.toLowerCase();
+        if (COLOR_PRESETS[lower]) {
+          return { css: COLOR_PRESETS[lower], label: trimmed };
+        }
+        if (typeof CSS !== "undefined" && CSS.supports && CSS.supports("color", trimmed)) {
+          return { css: trimmed, label: trimmed };
+        }
+        return { css: DEFAULT_ACCENT, label: `${trimmed} (invalid)` };
+      }
+
+      function applyEnvironmentBadge(envName, port) {
+        const displayEnv = envName || "Unknown";
+        const isProd = displayEnv.toLowerCase().includes("prod");
+        els.envBadge.textContent = `${displayEnv}${port ? " · :" + port : ""}`;
+        els.envBadge.className = "pill " + (isProd ? "pill-env-prod" : "pill-env-dev");
+        els.metaEnv.textContent = displayEnv;
+        els.metaPort.textContent = port ? String(port) : window.location.port || "80";
+        document.title = `VoiceFlags Playground (${displayEnv})`;
+      }
+
+      function applyFlagsToUI(flagsMap) {
+        const darkFlag = flagsMap.dark_mode || { enabled: false, exists: false };
+        const bannerFlag = flagsMap.announcement_banner || { enabled: false, value: null, exists: false };
+        const analyticsFlag = flagsMap.analytics_panel || { enabled: false, exists: false };
+        const chatFlag = flagsMap.chat_widget || { enabled: false, exists: false };
+        const accentFlag = flagsMap.accent_color || { enabled: false, value: null, exists: false };
+
+        // 1. dark_mode
+        const isDark = Boolean(darkFlag.enabled);
+        document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+
+        // 2. announcement_banner
+        if (bannerFlag.enabled) {
+          const customMsg = bannerFlag.value !== null && bannerFlag.value !== undefined
+            ? String(bannerFlag.value).trim()
+            : "";
+          els.bannerText.textContent = customMsg || DEFAULT_BANNER_TEXT;
+          els.banner.classList.remove("hidden");
+        } else {
+          els.banner.classList.add("hidden");
+        }
+
+        // 3. analytics_panel
+        if (analyticsFlag.enabled) {
+          els.analyticsPanel.classList.remove("hidden");
+          els.analyticsHiddenNotice.classList.remove("visible");
+        } else {
+          els.analyticsPanel.classList.add("hidden");
+          els.analyticsHiddenNotice.classList.add("visible");
+        }
+
+        // 4. chat_widget
+        if (chatFlag.enabled) {
+          els.chatWidget.classList.remove("hidden");
+        } else {
+          els.chatWidget.classList.add("hidden");
+          els.chatPanel.classList.remove("open");
+          els.chatFab.setAttribute("aria-expanded", "false");
+        }
+
+        // 5. accent_color (remote config value)
+        const hasRemoteColor = accentFlag.exists && accentFlag.value !== null && String(accentFlag.value).trim() !== "";
+        const resolvedAccent = hasRemoteColor
+          ? resolveAccentColor(accentFlag.value)
+          : { css: DEFAULT_ACCENT, label: "Default" };
+
+        document.documentElement.style.setProperty("--accent", resolvedAccent.css);
+        els.themeAccentSummary.textContent = `Theme: ${isDark ? "Dark" : "Light"} · Accent: ${resolvedAccent.label}`;
+      }
+
+      function renderFlagInspector(flagsMap, otherFlags) {
+        els.flagList.innerHTML = "";
+
+        TRACKED_FLAGS.forEach(item => {
+          const state = flagsMap[item.key] || { enabled: false, value: null, exists: false };
+          const sig = JSON.stringify([state.exists, state.enabled, state.value]);
+          const didChange = Object.prototype.hasOwnProperty.call(previousSnapshot, item.key) &&
+                            previousSnapshot[item.key] !== sig;
+          previousSnapshot[item.key] = sig;
+
+          const card = document.createElement("div");
+          card.className = "flag-item" + (didChange ? " changed" : "");
+
+          const topRow = document.createElement("div");
+          topRow.className = "flag-row";
+
+          const nameEl = document.createElement("span");
+          nameEl.className = "flag-name";
+          nameEl.textContent = item.key;
+
+          const badge = document.createElement("span");
+          if (!state.exists) {
+            badge.className = "flag-state missing";
+            badge.textContent = "Not Found";
+          } else if (state.enabled) {
+            badge.className = "flag-state on";
+            badge.textContent = "Enabled";
+          } else {
+            badge.className = "flag-state off";
+            badge.textContent = "Disabled";
+          }
+
+          topRow.appendChild(nameEl);
+          topRow.appendChild(badge);
+
+          const metaRow = document.createElement("div");
+          metaRow.className = "flag-meta";
+
+          const descEl = document.createElement("span");
+          descEl.textContent = item.desc;
+          metaRow.appendChild(descEl);
+
+          if (state.exists && state.value !== null && state.value !== undefined && String(state.value) !== "") {
+            const valEl = document.createElement("span");
+            valEl.className = "flag-val";
+            valEl.textContent = String(state.value);
+            valEl.title = String(state.value);
+            metaRow.appendChild(valEl);
+          }
+
+          card.appendChild(topRow);
+          card.appendChild(metaRow);
+          els.flagList.appendChild(card);
+
+          if (didChange) {
+            setTimeout(() => card.classList.remove("changed"), 1400);
+          }
+        });
+
+        // Show any additional flags created in Flagsmith during the demo
+        if (Array.isArray(otherFlags) && otherFlags.length > 0) {
+          els.otherFlagsWrap.classList.add("visible");
+          els.otherFlagsChips.innerHTML = "";
+          otherFlags.forEach(flag => {
+            const chip = document.createElement("span");
+            chip.className = "mini-flag-chip" + (flag.enabled ? " on" : "");
+            chip.textContent = flag.name + (flag.enabled ? ": ON" : ": OFF");
+            els.otherFlagsChips.appendChild(chip);
+          });
+        } else {
+          els.otherFlagsWrap.classList.remove("visible");
+        }
+      }
+
+      function setConnectionState(connected, message) {
+        if (connected) {
+          els.connectionDot.className = "dot connected";
+          els.connectionText.textContent = "Flagsmith Connected";
+          els.pollCounterChip.textContent = "Live · 2s";
+          els.flagsmithErrorBox.classList.remove("visible");
+          els.flagsmithErrorBox.textContent = "";
+        } else {
+          els.connectionDot.className = "dot error";
+          els.connectionText.textContent = "Flagsmith Disconnected";
+          els.pollCounterChip.textContent = "Offline";
+          els.flagsmithErrorBox.textContent = message || "Unable to reach Flagsmith API.";
+          els.flagsmithErrorBox.classList.add("visible");
+        }
+      }
+
+      async function pollFlagsmith() {
+        if (pollInFlight) return;
+        pollInFlight = true;
+
+        try {
+          const response = await fetch("/api/flags", { cache: "no-store" });
+          const data = await response.json().catch(() => null);
+
+          if (data && data.environment) {
+            applyEnvironmentBadge(data.environment, data.port);
+          }
+
+          if (!response.ok || !data || !data.connected) {
+            const errMsg = (data && data.error) || `Flagsmith evaluation request failed (HTTP ${response.status}).`;
+            setConnectionState(false, errMsg);
+            return;
+          }
+
+          setConnectionState(true, "");
+          applyFlagsToUI(data.flags || {});
+          renderFlagInspector(data.flags || {}, data.other_flags || []);
+          els.metaLastSync.textContent = new Date().toLocaleTimeString();
+        } catch (err) {
+          setConnectionState(false, `Server unreachable: ${err.message}`);
+        } finally {
+          pollInFlight = false;
+        }
+      }
+
+      // Support Chat Widget UI interaction (purely visual demo inside chat_widget)
+      els.chatFab.addEventListener("click", () => {
+        const isOpen = els.chatPanel.classList.toggle("open");
+        els.chatFab.setAttribute("aria-expanded", String(isOpen));
+        if (isOpen) els.chatInput.focus();
+      });
+
+      els.chatCloseBtn.addEventListener("click", () => {
+        els.chatPanel.classList.remove("open");
+        els.chatFab.setAttribute("aria-expanded", "false");
+      });
+
+      els.chatForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const text = els.chatInput.value.trim();
+        if (!text) return;
+
+        const userBubble = document.createElement("div");
+        userBubble.className = "chat-bubble user";
+        userBubble.textContent = text;
+        els.chatMessages.appendChild(userBubble);
+        els.chatInput.value = "";
+
+        setTimeout(() => {
+          const reply = document.createElement("div");
+          reply.className = "chat-bubble";
+          reply.textContent = "Thanks for testing the VoiceFlags Playground support widget!";
+          els.chatMessages.appendChild(reply);
+          els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+        }, 350);
+
+        els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+      });
+
+      // Initialize charts, run immediate poll, then poll every 2 seconds
+      renderSampleCharts();
+      pollFlagsmith();
+      setInterval(pollFlagsmith, POLL_INTERVAL_MS);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+﻿.env
+.env.*
+!.env.example
+.venv/
+venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.vscode/
+*.backup.*
+*_backup.*
+*pre_optimization*
+*.log
+*.wav
+*.zip
+.DS_Store

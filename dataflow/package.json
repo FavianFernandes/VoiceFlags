@@ -1,0 +1,31 @@
+{
+  "name": "dataflow-flagsmith-ab-test",
+  "version": "1.0.0",
+  "description": "Production-grade A/B experimentation with Flagsmith, Node.js, and Bayesian statistics",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "server": "node server.js",
+    "test": "node test/experiment.test.js && node test/reliability.test.js",
+    "test:rigor": "node test/experiment.test.js",
+    "test:reliability": "node test/reliability.test.js",
+    "audit": "node scripts/verify-all.js",
+    "demo": "node scripts/demo.js",
+    "debug": "node scripts/debug.js",
+    "srm": "node scripts/srm-check.js",
+    "report": "node scripts/fetch-results.js",
+    "report:snapshot": "node scripts/fetch-results.js --snapshot",
+    "report:real": "node scripts/real-only-report.js",
+    "checkpoint": "node scripts/sunday-checkpoint.js",
+    "simulate": "node simulate.js",
+    "simulate:realistic": "node scripts/simulate-realistic.js",
+    "rollout": "node scripts/auto-rollout.js",
+    "rollout:dry-run": "node scripts/auto-rollout.js --dry-run"
+  },
+  "dependencies": {
+    "@flagsmith/nodejs": "^9.1.0",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
+  }
+}

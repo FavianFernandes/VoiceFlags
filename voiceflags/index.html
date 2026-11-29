@@ -1,0 +1,3663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VOICEFLAGS | Voice-Powered Feature Management</title>
+
+  <!-- Detect ?embed=1 before first paint so standalone HUD remains untouched -->
+  <script>
+    (function () {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('embed') === '1') {
+          document.documentElement.classList.add('vf-embed');
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+  <!-- Google Fonts for High-Tech Sci-Fi HUD -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <!-- LiveKit Client SDK for Real-Time Duplex Voice Stream -->
+  <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
+
+  <style>
+    /* ==========================================================================
+       VOICEFLAGS AI HUD - DESIGN SYSTEM & SCI-FI BLUEPRINTS
+       ========================================================================== */
+
+    :root {
+      --bg-space: #020712;
+      --bg-panel: rgba(4, 18, 38, 0.72);
+      --bg-panel-hover: rgba(7, 30, 60, 0.85);
+      --bg-panel-active: rgba(0, 168, 255, 0.16);
+
+      --arc-cyan: #00f0ff;
+      --arc-blue: #00a8ff;
+      --arc-deep-blue: #004b87;
+      --arc-glow: rgba(0, 240, 255, 0.45);
+      --arc-glow-bright: rgba(0, 240, 255, 0.85);
+
+      --status-online: #00ff88;
+      --status-warn: #ffb703;
+      --status-error: #ff4d6d;
+
+      --border-hud: rgba(0, 240, 255, 0.22);
+      --border-hud-active: #00f0ff;
+      --border-hud-dim: rgba(0, 168, 255, 0.12);
+
+      --text-primary: #ffffff;
+      --text-cyan: #b2f5ff;
+      --text-dim: #5c7896;
+      --text-dim-cyan: #7eaec8;
+
+      --font-hud: 'Orbitron', -apple-system, sans-serif;
+      --font-tech: 'Chakra Petch', monospace, sans-serif;
+      --font-body: 'Rajdhani', -apple-system, sans-serif;
+
+      --hud-notch-sm: 6px;
+      --hud-notch-md: 12px;
+      --hud-notch-lg: 18px;
+
+      --transition-fast: 0.18s ease;
+      --transition-smooth: 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+      background-color: var(--bg-space);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Sci-Fi Hologram Grid & Scanline Atmosphere */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(0, 168, 255, 0.14) 0%, rgba(2, 10, 24, 0.8) 60%, var(--bg-space) 100%),
+        linear-gradient(rgba(0, 240, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.02) 1px, transparent 1px);
+      background-size: 100% 100%, 40px 40px, 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Subtle Scanlines */
+    body::after {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.15) 0px,
+        rgba(0, 0, 0, 0.15) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+      z-index: 100;
+      opacity: 0.6;
+    }
+
+    /* Ambient Reactor Glow in center background */
+    .ambient-arc-glow {
+      position: fixed;
+      top: 48%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 600px;
+      height: 600px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 240, 255, 0.18) 0%, rgba(0, 120, 255, 0.08) 40%, transparent 70%);
+      filter: blur(50px);
+      pointer-events: none;
+      z-index: 1;
+      animation: arcPulse 4s ease-in-out infinite alternate;
+    }
+
+    @keyframes arcPulse {
+      0% { opacity: 0.65; transform: translate(-50%, -50%) scale(0.95); }
+      100% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+    }
+
+    /* Main Container (100vh HUD layout) */
+    .hud-container {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: 16px 28px 18px 28px;
+    }
+
+    /* ==========================================================================
+       TOP NAVIGATION BAR
+       ========================================================================== */
+    .top-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 52px;
+      padding: 0 16px;
+      position: relative;
+      border: 1px solid var(--border-hud);
+      background: rgba(3, 15, 34, 0.65);
+      backdrop-filter: blur(12px);
+      border-radius: 6px;
+      clip-path: polygon(
+        0 0,
+        calc(100% - 14px) 0,
+        100% 14px,
+        100% 100%,
+        14px 100%,
+        0 calc(100% - 14px)
+      );
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.08), inset 0 0 15px rgba(0, 168, 255, 0.05);
+      flex-shrink: 0;
+    }
+
+    .top-nav::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 18px;
+      right: 18px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--arc-cyan), transparent);
+    }
+
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-family: var(--font-hud);
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      color: #ffffff;
+      text-shadow: 0 0 14px var(--arc-cyan), 0 0 24px rgba(0, 240, 255, 0.5);
+      position: relative;
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+
+    .brand-title::after {
+      content: '';
+      position: absolute;
+      bottom: -2px;
+      left: 0;
+      width: 100%;
+      height: 2px;
+      background: var(--arc-cyan);
+      box-shadow: 0 0 8px var(--arc-cyan);
+    }
+
+    .brand-divider {
+      color: rgba(0, 240, 255, 0.4);
+      font-size: 20px;
+      font-weight: 300;
+    }
+
+    .brand-subtitle {
+      font-family: var(--font-tech);
+      font-size: 13.5px;
+      font-weight: 500;
+      letter-spacing: 1.2px;
+      color: var(--text-cyan);
+      text-shadow: 0 0 8px rgba(0, 240, 255, 0.35);
+      white-space: nowrap;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    /* Live Status Pill */
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      background: rgba(3, 20, 40, 0.85);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      border-radius: 20px;
+      font-family: var(--font-tech);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #e2f7ff;
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.1);
+      transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+      white-space: nowrap;
+    }
+
+    .status-badge.state-warn {
+      border-color: rgba(255, 183, 3, 0.45);
+    }
+
+    .status-badge.state-error {
+      border-color: rgba(255, 77, 109, 0.55);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      background-color: var(--status-warn);
+      border-radius: 50%;
+      box-shadow: 0 0 10px var(--status-warn), 0 0 18px var(--status-warn);
+      animation: dotBlink 2s infinite ease-in-out;
+      flex-shrink: 0;
+    }
+
+    .status-badge.state-online .status-dot {
+      background-color: var(--status-online);
+      box-shadow: 0 0 10px var(--status-online), 0 0 18px var(--status-online);
+    }
+
+    .status-badge.state-error .status-dot {
+      background-color: var(--status-error);
+      box-shadow: 0 0 10px var(--status-error), 0 0 18px var(--status-error);
+    }
+
+    @keyframes dotBlink {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.85); }
+    }
+
+    /* Top-right compact HUD disconnect button (visible only when connected) */
+    .hud-disconnect-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: rgba(45, 8, 22, 0.82);
+      border: 1px solid rgba(255, 77, 109, 0.55);
+      border-radius: 6px;
+      color: #ff9cb0;
+      font-family: var(--font-tech);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+      white-space: nowrap;
+    }
+
+    .hud-disconnect-btn.visible {
+      display: inline-flex;
+    }
+
+    .hud-disconnect-btn:hover {
+      background: rgba(255, 77, 109, 0.24);
+      border-color: var(--status-error);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 77, 109, 0.45);
+    }
+
+    /* Header Mini Equalizer */
+    .header-eq {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 18px;
+      padding: 0 2px;
+      opacity: 0.45;
+      transition: opacity var(--transition-fast);
+    }
+
+    .header-eq.live {
+      opacity: 1;
+    }
+
+    .eq-bar {
+      width: 2.5px;
+      background: var(--arc-cyan);
+      border-radius: 1px;
+      box-shadow: 0 0 6px var(--arc-cyan);
+      animation: eqBounce 1.2s infinite ease-in-out alternate;
+    }
+
+    .eq-bar:nth-child(1) { height: 7px; animation-delay: 0.1s; }
+    .eq-bar:nth-child(2) { height: 16px; animation-delay: 0.3s; }
+    .eq-bar:nth-child(3) { height: 11px; animation-delay: 0.15s; }
+    .eq-bar:nth-child(4) { height: 18px; animation-delay: 0.4s; }
+    .eq-bar:nth-child(5) { height: 9px; animation-delay: 0.25s; }
+
+    @keyframes eqBounce {
+      0% { transform: scaleY(0.35); }
+      100% { transform: scaleY(1.1); }
+    }
+
+    .settings-btn {
+      background: rgba(3, 22, 45, 0.8);
+      border: 1px solid rgba(0, 240, 255, 0.3);
+      color: var(--arc-cyan);
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+      clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+      flex-shrink: 0;
+    }
+
+    .settings-btn:hover {
+      background: rgba(0, 240, 255, 0.2);
+      border-color: var(--arc-cyan);
+      box-shadow: 0 0 12px var(--arc-cyan);
+      transform: rotate(30deg);
+    }
+
+    /* ==========================================================================
+       MAIN WORKSPACE (3-COLUMN HUD LAYOUT)
+       ========================================================================== */
+    .hud-workspace {
+      display: grid;
+      grid-template-columns: 290px 1fr 340px;
+      gap: 22px;
+      align-items: center;
+      flex: 1;
+      min-height: 0;
+      padding: 14px 0;
+      position: relative;
+    }
+
+    /* ==========================================================================
+       LEFT PANEL: SELECT MODE
+       ========================================================================== */
+    .mode-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 16px 14px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-hud);
+      border-radius: 8px;
+      position: relative;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 0 25px rgba(0, 240, 255, 0.07), inset 0 0 15px rgba(0, 168, 255, 0.05);
+      clip-path: polygon(
+        0 0,
+        calc(100% - 16px) 0,
+        100% 16px,
+        100% calc(100% - 16px),
+        calc(100% - 16px) 100%,
+        0 100%
+      );
+    }
+
+    /* Sci-fi corner brackets */
+    .mode-panel::before {
+      content: '';
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      width: 14px;
+      height: 14px;
+      border-top: 2px solid var(--arc-cyan);
+      border-left: 2px solid var(--arc-cyan);
+      box-shadow: -2px -2px 8px var(--arc-cyan);
+      pointer-events: none;
+    }
+
+    .mode-panel::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      right: -1px;
+      width: 14px;
+      height: 14px;
+      border-bottom: 2px solid var(--arc-cyan);
+      border-right: 2px solid var(--arc-cyan);
+      box-shadow: 2px 2px 8px var(--arc-cyan);
+      pointer-events: none;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 6px 10px 6px;
+      border-bottom: 1px solid rgba(0, 240, 255, 0.15);
+    }
+
+    .panel-title {
+      font-family: var(--font-tech);
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: #ffffff;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .panel-header-line {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, var(--arc-cyan), transparent);
+    }
+
+    /* 7 Mode Tabs List */
+    .mode-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .mode-tab {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: rgba(3, 16, 36, 0.7);
+      border: 1px solid rgba(0, 168, 255, 0.16);
+      border-radius: 6px;
+      cursor: pointer;
+      outline: none;
+      transition: all var(--transition-fast);
+      position: relative;
+      overflow: hidden;
+      text-align: left;
+    }
+
+    .mode-tab-content {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .mode-icon {
+      width: 22px;
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--arc-cyan);
+      flex-shrink: 0;
+      transition: transform var(--transition-fast);
+    }
+
+    .mode-tab:hover .mode-icon {
+      transform: scale(1.15);
+      color: #ffffff;
+      filter: drop-shadow(0 0 8px var(--arc-cyan));
+    }
+
+    .mode-name {
+      font-family: var(--font-tech);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      color: var(--text-cyan);
+      transition: color var(--transition-fast);
+    }
+
+    .mode-arrow {
+      color: var(--arc-cyan);
+      font-family: var(--font-hud);
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      transform: translateX(-4px);
+      transition: all var(--transition-fast);
+    }
+
+    .mode-tab:hover {
+      background: rgba(0, 168, 255, 0.12);
+      border-color: rgba(0, 240, 255, 0.45);
+      transform: translateX(3px);
+    }
+
+    .mode-tab:hover .mode-name {
+      color: #ffffff;
+    }
+
+    /* Active Mode Tab */
+    .mode-tab.active {
+      background: linear-gradient(90deg, rgba(0, 168, 255, 0.3) 0%, rgba(0, 80, 180, 0.12) 100%);
+      border: 1.5px solid var(--arc-cyan);
+      box-shadow: 0 0 16px rgba(0, 240, 255, 0.38), inset 0 0 14px rgba(0, 240, 255, 0.18);
+      transform: translateX(4px);
+    }
+
+    .mode-tab.active .mode-name {
+      color: #ffffff;
+      font-weight: 700;
+      text-shadow: 0 0 10px var(--arc-cyan);
+    }
+
+    .mode-tab.active .mode-icon {
+      color: #ffffff;
+      filter: drop-shadow(0 0 8px var(--arc-cyan));
+    }
+
+    .mode-tab.active .mode-arrow {
+      opacity: 1;
+      transform: translateX(0);
+      text-shadow: 0 0 8px var(--arc-cyan);
+    }
+
+    /* ==========================================================================
+       CENTER AREA: ARC REACTOR CORE & HOLOGRAM HUD
+       ========================================================================== */
+    .center-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      height: 100%;
+    }
+
+    .arc-reactor-stage {
+      position: relative;
+      width: 480px;
+      height: 480px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 3D Holographic Pedestal at base */
+    .holo-pedestal {
+      position: absolute;
+      bottom: 12px;
+      width: 320px;
+      height: 70px;
+      perspective: 500px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .pedestal-ring {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotateX(72deg);
+      border-radius: 50%;
+      border: 1.5px solid var(--arc-cyan);
+      box-shadow: 0 0 20px var(--arc-cyan), inset 0 0 15px rgba(0, 240, 255, 0.4);
+    }
+
+    .ped-1 { width: 300px; height: 300px; }
+    .ped-2 { width: 230px; height: 230px; border-style: dashed; opacity: 0.8; animation: spinPedestal 12s linear infinite; }
+    .ped-3 { width: 160px; height: 160px; border-width: 2px; }
+
+    @keyframes spinPedestal {
+      from { transform: translate(-50%, -50%) rotateX(72deg) rotate(0deg); }
+      to { transform: translate(-50%, -50%) rotateX(72deg) rotate(360deg); }
+    }
+
+    .holo-beam {
+      position: absolute;
+      bottom: 35px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 140px;
+      height: 130px;
+      background: linear-gradient(to top, rgba(0, 240, 255, 0.45) 0%, rgba(0, 240, 255, 0.05) 75%, transparent 100%);
+      clip-path: polygon(25% 100%, 75% 100%, 95% 0, 5% 0);
+      filter: blur(8px);
+      pointer-events: none;
+      animation: beamPulse 3s ease-in-out infinite alternate;
+    }
+
+    @keyframes beamPulse {
+      0% { opacity: 0.5; height: 120px; }
+      100% { opacity: 0.9; height: 145px; }
+    }
+
+    /* Concentric Spinning Arc Reactor HUD Rings */
+    .reactor-rings-wrap {
+      position: relative;
+      width: 370px;
+      height: 370px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+    }
+
+    /* Outer segmented tick ring */
+    .ring-outer-ticks {
+      position: absolute;
+      width: 366px;
+      height: 366px;
+      border-radius: 50%;
+      border: 1px dashed rgba(0, 240, 255, 0.45);
+      box-shadow: 0 0 25px rgba(0, 240, 255, 0.25);
+      animation: spinClockwise 30s linear infinite;
+    }
+
+    /* Outer segmented solid cyan arcs */
+    .ring-outer-arcs {
+      position: absolute;
+      width: 350px;
+      height: 350px;
+      border-radius: 50%;
+      border: 3px solid transparent;
+      border-top-color: var(--arc-cyan);
+      border-bottom-color: var(--arc-cyan);
+      filter: drop-shadow(0 0 10px var(--arc-cyan));
+      animation: spinCounterClockwise 16s linear infinite;
+    }
+
+    /* Middle mechanical gear/bracket ring */
+    .ring-mid-brackets {
+      position: absolute;
+      width: 310px;
+      height: 310px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(0, 168, 255, 0.35);
+      box-shadow: inset 0 0 15px rgba(0, 240, 255, 0.2);
+    }
+
+    .ring-mid-brackets::before {
+      content: '';
+      position: absolute;
+      top: -6px;
+      left: calc(50% - 15px);
+      width: 30px;
+      height: 12px;
+      background: var(--arc-cyan);
+      box-shadow: 0 0 12px var(--arc-cyan);
+      border-radius: 2px;
+    }
+
+    .ring-mid-brackets::after {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      left: calc(50% - 15px);
+      width: 30px;
+      height: 12px;
+      background: var(--arc-cyan);
+      box-shadow: 0 0 12px var(--arc-cyan);
+      border-radius: 2px;
+    }
+
+    /* Inner glowing radar ring */
+    .ring-inner-radar {
+      position: absolute;
+      width: 260px;
+      height: 260px;
+      border-radius: 50%;
+      border: 2px solid rgba(0, 240, 255, 0.5);
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.35), inset 0 0 25px rgba(0, 240, 255, 0.2);
+      animation: spinClockwise 20s linear infinite;
+    }
+
+    .ring-inner-radar::before {
+      content: '';
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      border-radius: 50%;
+      border: 1px dashed rgba(0, 240, 255, 0.4);
+    }
+
+    @keyframes spinClockwise {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes spinCounterClockwise {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+
+    /* Reactor Core Center Content */
+    .reactor-core {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 168, 255, 0.25) 0%, rgba(2, 16, 36, 0.85) 65%, rgba(0, 5, 14, 0.95) 100%);
+      border: 2px solid var(--arc-cyan);
+      box-shadow: 0 0 35px var(--arc-cyan), inset 0 0 30px rgba(0, 240, 255, 0.4);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      z-index: 10;
+      padding: 0 12px;
+      transition: all var(--transition-smooth);
+    }
+
+    .reactor-core.speaking {
+      box-shadow: 0 0 55px var(--arc-cyan), inset 0 0 45px rgba(0, 240, 255, 0.6);
+      border-color: #ffffff;
+      animation: coreGlowBounce 0.4s infinite alternate ease-in-out;
+    }
+
+    @keyframes coreGlowBounce {
+      0% { transform: scale(1); filter: brightness(1); }
+      100% { transform: scale(1.04); filter: brightness(1.25); }
+    }
+
+    /* Center audio waveform bars */
+    .core-wave-bars {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 32px;
+      margin-bottom: 8px;
+    }
+
+    .core-bar {
+      width: 4px;
+      background: linear-gradient(to top, var(--arc-blue), #ffffff);
+      border-radius: 2px;
+      box-shadow: 0 0 8px var(--arc-cyan);
+      transition: height 0.08s ease;
+    }
+
+    .cbar-1 { height: 10px; }
+    .cbar-2 { height: 18px; }
+    .cbar-3 { height: 26px; }
+    .cbar-4 { height: 32px; }
+    .cbar-5 { height: 26px; }
+    .cbar-6 { height: 18px; }
+    .cbar-7 { height: 10px; }
+
+    /* Adjusted font size and letter spacing so VOICEFLAGS fits cleanly inside the core */
+    .core-brand-name {
+      font-family: var(--font-hud);
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #ffffff;
+      text-shadow: 0 0 16px var(--arc-cyan), 0 0 32px rgba(0, 240, 255, 0.7);
+      line-height: 1.05;
+    }
+
+    .core-status-prompt {
+      font-family: var(--font-tech);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--arc-cyan);
+      margin-top: 9px;
+      text-shadow: 0 0 8px rgba(0, 240, 255, 0.5);
+      max-width: 176px;
+      text-transform: uppercase;
+      transition: opacity var(--transition-fast);
+    }
+
+    /* ==========================================================================
+       RIGHT PANEL: AI SPEECH / RESPONSE CARD & HOLOGRAPHIC GLOBE
+       ========================================================================== */
+    .speech-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      height: 100%;
+      min-height: 0;
+      justify-content: space-between;
+      position: relative;
+    }
+
+    /* Top Speech Card */
+    .agent-speech-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-hud);
+      border-radius: 8px;
+      padding: 15px 15px;
+      position: relative;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 0 25px rgba(0, 240, 255, 0.08), inset 0 0 15px rgba(0, 168, 255, 0.05);
+      clip-path: polygon(
+        16px 0,
+        100% 0,
+        100% calc(100% - 16px),
+        calc(100% - 16px) 100%,
+        0 100%,
+        0 16px
+      );
+      user-select: text;
+    }
+
+    .agent-speech-card::before {
+      content: '';
+      position: absolute;
+      top: -1px;
+      right: -1px;
+      width: 14px;
+      height: 14px;
+      border-top: 2px solid var(--arc-cyan);
+      border-right: 2px solid var(--arc-cyan);
+      box-shadow: 2px -2px 8px var(--arc-cyan);
+      pointer-events: none;
+    }
+
+    .speech-card-inner {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .speech-icon-box {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: rgba(0, 168, 255, 0.15);
+      border: 1px solid rgba(0, 240, 255, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--arc-cyan);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.2);
+      flex-shrink: 0;
+    }
+
+    .speech-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .speech-title {
+      font-family: var(--font-hud);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: 0.7px;
+      transition: opacity var(--transition-fast);
+    }
+
+    .speech-quote {
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.35;
+      color: var(--text-cyan);
+      transition: opacity var(--transition-fast);
+    }
+
+    .suggested-command-box {
+      margin-top: 9px;
+      padding: 6px 9px;
+      background: rgba(0, 168, 255, 0.08);
+      border: 1px solid rgba(0, 240, 255, 0.2);
+      border-radius: 5px;
+      font-family: var(--font-tech);
+      font-size: 11px;
+      line-height: 1.35;
+      color: var(--text-cyan);
+    }
+
+    .suggested-tag {
+      color: var(--arc-cyan);
+      font-weight: 700;
+      font-size: 9.5px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .live-transcript-box {
+      margin-top: 9px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(0, 240, 255, 0.2);
+      font-family: var(--font-tech);
+      font-size: 11.5px;
+      color: #92b5d0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .transcript-row {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .transcript-row-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .live-transcript-box .speaker-label {
+      color: var(--arc-cyan);
+      font-weight: 700;
+      font-size: 10px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+    }
+
+    .transcript-badge {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: var(--text-dim-cyan);
+      text-transform: uppercase;
+    }
+
+    .transcript-value {
+      color: #e6f9ff;
+      line-height: 1.35;
+      max-height: 52px;
+      overflow-y: auto;
+      word-break: break-word;
+    }
+
+    .transcript-value.muted {
+      color: #7eaec8;
+      font-style: italic;
+    }
+
+    .transcript-value.assistant-value {
+      max-height: 70px;
+    }
+
+    .connection-status-line {
+      margin-top: 2px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(0, 240, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 10.5px;
+    }
+
+    .conn-state-text {
+      color: var(--text-cyan);
+      font-weight: 600;
+    }
+
+    .conn-state-text.ok { color: var(--status-online); }
+    .conn-state-text.warn { color: var(--status-warn); }
+    .conn-state-text.err { color: var(--status-error); }
+
+    .error-banner {
+      display: none;
+      margin-top: 6px;
+      padding: 6px 8px;
+      background: rgba(255, 77, 109, 0.14);
+      border: 1px solid rgba(255, 77, 109, 0.45);
+      border-radius: 4px;
+      color: #ffb3c1;
+      font-family: var(--font-tech);
+      font-size: 10.5px;
+      line-height: 1.35;
+      word-break: break-word;
+    }
+
+    .error-banner.show {
+      display: block;
+    }
+
+    /* Holographic 3D Earth Globe Canvas Area */
+    .globe-stage-wrap {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-height: 180px;
+    }
+
+    #globeCanvas {
+      width: 280px;
+      height: 280px;
+      pointer-events: none;
+      filter: drop-shadow(0 0 25px rgba(0, 168, 255, 0.35));
+    }
+
+    .globe-telemetry {
+      position: absolute;
+      bottom: 4px;
+      right: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+      font-family: var(--font-tech);
+      font-size: 9.5px;
+      color: rgba(0, 240, 255, 0.72);
+      letter-spacing: 0.9px;
+      text-transform: uppercase;
+    }
+
+    .globe-telemetry .telemetry-err {
+      color: #ff7b93;
+    }
+
+    /* ==========================================================================
+       BOTTOM CONTROL BAR
+       ========================================================================== */
+    .bottom-nav {
+      display: grid;
+      grid-template-columns: 290px 1fr 340px;
+      align-items: center;
+      gap: 20px;
+      height: 80px;
+      position: relative;
+      margin-top: auto;
+      flex-shrink: 0;
+    }
+
+    /* Flagsmith System Info selector button (Left — retains original popup style) */
+    .lang-pill-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 16px;
+      background: rgba(3, 16, 36, 0.7);
+      border: 1px solid var(--border-hud);
+      border-radius: 6px;
+      color: var(--text-cyan);
+      cursor: pointer;
+      outline: none;
+      font-family: var(--font-tech);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      transition: all var(--transition-fast);
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+      box-shadow: 0 0 15px rgba(0, 240, 255, 0.05);
+      position: relative;
+    }
+
+    .lang-pill-btn:hover {
+      background: rgba(0, 168, 255, 0.15);
+      border-color: var(--arc-cyan);
+      color: #ffffff;
+      box-shadow: 0 0 15px rgba(0, 240, 255, 0.25);
+    }
+
+    .lang-icon {
+      color: var(--arc-cyan);
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .lang-label-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .lang-caret {
+      margin-left: auto;
+      font-size: 10px;
+      color: var(--arc-cyan);
+      transition: transform var(--transition-fast);
+      flex-shrink: 0;
+    }
+
+    .lang-pill-btn.open .lang-caret {
+      transform: rotate(180deg);
+    }
+
+    /* Flagsmith System Info Popup Modal (retains original .lang-popup styling) */
+    .lang-popup {
+      position: absolute;
+      bottom: 62px;
+      left: 0;
+      width: 310px;
+      max-width: calc(100vw - 24px);
+      background: rgba(2, 14, 30, 0.96);
+      border: 1px solid var(--arc-cyan);
+      border-radius: 8px;
+      padding: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 0 30px rgba(0, 240, 255, 0.35);
+      z-index: 120;
+      user-select: text;
+    }
+
+    .lang-popup.show {
+      display: flex;
+      animation: fadeInModal 0.2s ease-out;
+    }
+
+    @keyframes fadeInModal {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .lang-popup-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-tech);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: var(--arc-cyan);
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(0, 240, 255, 0.2);
+    }
+
+    .popup-refresh-btn {
+      background: rgba(0, 168, 255, 0.14);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      border-radius: 4px;
+      color: var(--text-cyan);
+      font-family: var(--font-tech);
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      cursor: pointer;
+    }
+
+    .popup-refresh-btn:hover {
+      background: rgba(0, 240, 255, 0.25);
+      color: #ffffff;
+    }
+
+    .sys-info-section {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .sys-info-label {
+      font-family: var(--font-tech);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--text-dim-cyan);
+      text-transform: uppercase;
+    }
+
+    .lang-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 5px;
+      max-height: 110px;
+      overflow-y: auto;
+    }
+
+    .lang-grid.env-grid {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .lang-item {
+      padding: 6px 8px;
+      background: rgba(0, 168, 255, 0.08);
+      border: 1px solid rgba(0, 240, 255, 0.15);
+      border-radius: 4px;
+      font-family: var(--font-tech);
+      font-size: 11px;
+      color: var(--text-cyan);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .lang-item.highlight {
+      border-color: var(--arc-cyan);
+      background: rgba(0, 240, 255, 0.18);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .lang-item.error-item {
+      border-color: rgba(255, 77, 109, 0.5);
+      background: rgba(255, 77, 109, 0.12);
+      color: #ffb3c1;
+    }
+
+    /* Center Mic Button & Symmetric Waveforms */
+    .center-mic-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    /* Left & Right Visualizer Waveforms */
+    .symmetric-waveform {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      height: 38px;
+      width: 90px;
+      justify-content: center;
+    }
+
+    .wave-bar {
+      width: 2.5px;
+      background: linear-gradient(to top, var(--arc-blue), var(--arc-cyan));
+      border-radius: 1px;
+      box-shadow: 0 0 6px var(--arc-cyan);
+      transition: height 0.08s ease;
+    }
+
+    /* Arc Reactor Glowing Mic Button */
+    .mic-button-cluster {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mic-orb-btn {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: none;
+      border: none;
+      cursor: pointer;
+      outline: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform var(--transition-smooth);
+    }
+
+    .mic-orb-btn:hover {
+      transform: scale(1.08);
+    }
+
+    .mic-orb-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Spinning outer conic-gradient ring */
+    .mic-spinning-ring {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      padding: 3px;
+      background: conic-gradient(from 0deg, var(--arc-cyan), var(--arc-blue), transparent, var(--arc-cyan));
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      animation: spinClockwise 4s linear infinite;
+      box-shadow: 0 0 20px var(--arc-cyan);
+    }
+
+    .mic-orb-core {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 168, 255, 0.35) 0%, rgba(3, 20, 42, 0.9) 70%, #010814 100%);
+      border: 1.5px solid var(--arc-cyan);
+      box-shadow: 0 0 16px rgba(0, 240, 255, 0.4), inset 0 0 12px rgba(0, 240, 255, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      transition: all var(--transition-fast);
+    }
+
+    .mic-orb-btn.listening .mic-orb-core {
+      background: radial-gradient(circle, rgba(0, 255, 136, 0.4) 0%, rgba(3, 20, 42, 0.9) 70%, #010814 100%);
+      border-color: #00ff88;
+      box-shadow: 0 0 25px #00ff88, inset 0 0 16px #00ff88;
+    }
+
+    .mic-orb-btn.listening .mic-spinning-ring {
+      background: conic-gradient(from 0deg, #00ff88, var(--arc-cyan), transparent, #00ff88);
+      box-shadow: 0 0 25px #00ff88;
+    }
+
+    .mic-orb-btn.muted .mic-orb-core {
+      border-color: var(--status-warn);
+      box-shadow: 0 0 18px rgba(255, 183, 3, 0.55), inset 0 0 12px rgba(255, 183, 3, 0.3);
+    }
+
+    .mic-svg {
+      width: 26px;
+      height: 26px;
+      filter: drop-shadow(0 0 6px var(--arc-cyan));
+    }
+
+    .mic-status-label {
+      font-family: var(--font-tech);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: #ffffff;
+      text-shadow: 0 0 8px rgba(0, 240, 255, 0.5);
+      white-space: nowrap;
+    }
+
+    /* Right Tech Badge */
+    .powered-tech-badge {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .powered-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 18px;
+      background: rgba(3, 16, 36, 0.7);
+      border: 1px solid var(--border-hud);
+      border-radius: 6px;
+      font-family: var(--font-tech);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--text-cyan);
+      clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px);
+      box-shadow: 0 0 15px rgba(0, 240, 255, 0.05);
+      text-transform: uppercase;
+    }
+
+    .arc-delta-icon {
+      width: 20px;
+      height: 20px;
+      color: var(--arc-cyan);
+      filter: drop-shadow(0 0 6px var(--arc-cyan));
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       HUD SYSTEM INFORMATION MODAL (SETTINGS BUTTON)
+       ========================================================================== */
+    .hud-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(1, 7, 18, 0.8);
+      backdrop-filter: blur(10px);
+      z-index: 200;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .hud-modal-backdrop.open {
+      display: flex;
+      animation: fadeInModal 0.2s ease-out;
+    }
+
+    .hud-modal {
+      width: 100%;
+      max-width: 620px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: rgba(3, 16, 36, 0.96);
+      border: 1px solid var(--arc-cyan);
+      border-radius: 8px;
+      padding: 20px 22px;
+      position: relative;
+      box-shadow: 0 0 40px rgba(0, 240, 255, 0.25), inset 0 0 20px rgba(0, 168, 255, 0.08);
+      clip-path: polygon(
+        0 0,
+        calc(100% - 18px) 0,
+        100% 18px,
+        100% 100%,
+        18px 100%,
+        0 calc(100% - 18px)
+      );
+      user-select: text;
+    }
+
+    .hud-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(0, 240, 255, 0.22);
+      margin-bottom: 14px;
+    }
+
+    .hud-modal-title {
+      font-family: var(--font-hud);
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: #ffffff;
+      text-shadow: 0 0 10px rgba(0, 240, 255, 0.6);
+    }
+
+    .hud-modal-close {
+      background: rgba(0, 168, 255, 0.12);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      color: var(--arc-cyan);
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .hud-modal-close:hover {
+      background: rgba(0, 240, 255, 0.25);
+      color: #ffffff;
+    }
+
+    .modal-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .modal-card-box {
+      background: rgba(2, 11, 26, 0.85);
+      border: 1px solid rgba(0, 240, 255, 0.2);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .modal-card-box.full-span {
+      grid-column: 1 / -1;
+    }
+
+    .modal-box-title {
+      font-family: var(--font-tech);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: var(--arc-cyan);
+      text-transform: uppercase;
+    }
+
+    .modal-box-value {
+      font-family: var(--font-tech);
+      font-size: 12px;
+      color: #e6f9ff;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .modal-box-sub {
+      font-family: var(--font-tech);
+      font-size: 10.5px;
+      color: var(--text-dim-cyan);
+      line-height: 1.35;
+    }
+
+    .pipeline-flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .pipeline-node {
+      padding: 4px 8px;
+      background: rgba(0, 168, 255, 0.12);
+      border: 1px solid rgba(0, 240, 255, 0.28);
+      border-radius: 4px;
+      font-family: var(--font-tech);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #e6f9ff;
+    }
+
+    .pipeline-sep {
+      color: var(--arc-cyan);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(0, 240, 255, 0.18);
+    }
+
+    .hud-action-btn {
+      padding: 8px 14px;
+      border-radius: 5px;
+      font-family: var(--font-tech);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .hud-action-btn.primary {
+      background: rgba(0, 168, 255, 0.18);
+      border: 1px solid var(--arc-cyan);
+      color: #ffffff;
+    }
+
+    .hud-action-btn.primary:hover {
+      background: rgba(0, 240, 255, 0.28);
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.4);
+    }
+
+    .hud-action-btn.danger {
+      background: rgba(255, 77, 109, 0.18);
+      border: 1px solid rgba(255, 77, 109, 0.65);
+      color: #ffb3c1;
+    }
+
+    .hud-action-btn.danger:hover:not(:disabled) {
+      background: rgba(255, 77, 109, 0.35);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(255, 77, 109, 0.45);
+    }
+
+    .hud-action-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Responsive scaling for standard displays */
+    @media (max-width: 1280px) {
+      .hud-workspace {
+        grid-template-columns: 260px 1fr 310px;
+        gap: 16px;
+      }
+      .bottom-nav {
+        grid-template-columns: 260px 1fr 310px;
+      }
+      .arc-reactor-stage {
+        width: 410px;
+        height: 410px;
+      }
+      .reactor-rings-wrap {
+        width: 320px;
+        height: 320px;
+      }
+      .ring-outer-ticks {
+        width: 316px;
+        height: 316px;
+      }
+      .ring-outer-arcs {
+        width: 300px;
+        height: 300px;
+      }
+      .ring-mid-brackets {
+        width: 270px;
+        height: 270px;
+      }
+      .ring-inner-radar {
+        width: 230px;
+        height: 230px;
+      }
+      .reactor-core {
+        width: 192px;
+        height: 192px;
+      }
+      .core-brand-name {
+        font-size: 17px;
+        letter-spacing: 1.6px;
+      }
+      #globeCanvas {
+        width: 240px;
+        height: 240px;
+      }
+    }
+
+    /* ==========================================================================
+       EMBEDDED MODE (?embed=1) — RESPONSIVE ADAPTATION BY IFRAME VIEWPORT WIDTH
+       - Wide   (>= 1080px): Original 3-column cinematic HUD preserved.
+       - Medium (641px–1079px): Compact mode strip + 2-column Reactor & Transcripts.
+       - Narrow (<= 640px): Vertical compact HUD with Reactor, Transcripts & Mic Dock.
+       ========================================================================== */
+
+    html.vf-embed .hud-container {
+      max-width: 100%;
+      width: 100%;
+      padding: 10px 14px 12px 14px;
+    }
+
+    /* Medium Embedded Layout (641px to 1079px) */
+    @media (max-width: 1079px) {
+      html.vf-embed .top-nav {
+        height: 46px;
+        padding: 0 12px;
+      }
+
+      html.vf-embed .brand-title {
+        font-size: 16px;
+        letter-spacing: 2px;
+      }
+
+      html.vf-embed .brand-divider,
+      html.vf-embed .brand-subtitle {
+        display: none;
+      }
+
+      html.vf-embed .hud-workspace {
+        grid-template-columns: minmax(240px, 0.95fr) minmax(280px, 1.15fr);
+        grid-template-rows: auto 1fr;
+        gap: 12px;
+        align-items: stretch;
+        padding: 10px 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+      }
+
+      html.vf-embed .mode-panel {
+        grid-column: 1 / -1;
+        padding: 8px 10px;
+        gap: 6px;
+        clip-path: none;
+      }
+
+      html.vf-embed .mode-panel::before,
+      html.vf-embed .mode-panel::after {
+        display: none;
+      }
+
+      html.vf-embed .panel-header {
+        padding: 0 2px 6px 2px;
+      }
+
+      html.vf-embed .panel-title {
+        font-size: 11px;
+        letter-spacing: 1.2px;
+      }
+
+      html.vf-embed .mode-list {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 6px;
+        padding-bottom: 2px;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(0, 240, 255, 0.35) transparent;
+      }
+
+      html.vf-embed .mode-tab {
+        flex: 0 0 auto;
+        padding: 6px 10px;
+        transform: none !important;
+      }
+
+      html.vf-embed .mode-tab-content {
+        gap: 7px;
+      }
+
+      html.vf-embed .mode-icon {
+        width: 16px;
+        height: 16px;
+      }
+
+      html.vf-embed .mode-icon svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      html.vf-embed .mode-name {
+        font-size: 11.5px;
+        white-space: nowrap;
+      }
+
+      html.vf-embed .mode-arrow {
+        display: none;
+      }
+
+      html.vf-embed .center-stage {
+        justify-content: center;
+        min-height: 280px;
+      }
+
+      html.vf-embed .arc-reactor-stage {
+        width: 285px;
+        height: 285px;
+      }
+
+      html.vf-embed .reactor-rings-wrap {
+        width: 256px;
+        height: 256px;
+      }
+
+      html.vf-embed .ring-outer-ticks { width: 252px; height: 252px; }
+      html.vf-embed .ring-outer-arcs { width: 238px; height: 238px; }
+      html.vf-embed .ring-mid-brackets { width: 212px; height: 212px; }
+      html.vf-embed .ring-inner-radar { width: 184px; height: 184px; }
+      html.vf-embed .reactor-core { width: 158px; height: 158px; padding: 0 8px; }
+
+      html.vf-embed .core-wave-bars {
+        height: 24px;
+        margin-bottom: 6px;
+      }
+
+      html.vf-embed .core-brand-name {
+        font-size: 14px;
+        letter-spacing: 1.4px;
+      }
+
+      html.vf-embed .core-status-prompt {
+        font-size: 9px;
+        letter-spacing: 1.2px;
+        margin-top: 6px;
+        max-width: 132px;
+      }
+
+      html.vf-embed .holo-pedestal {
+        width: 220px;
+        height: 46px;
+        bottom: 4px;
+      }
+      html.vf-embed .ped-1 { width: 205px; height: 205px; }
+      html.vf-embed .ped-2 { width: 155px; height: 155px; }
+      html.vf-embed .ped-3 { width: 110px; height: 110px; }
+      html.vf-embed .holo-beam { width: 96px; height: 85px; bottom: 20px; }
+
+      html.vf-embed .speech-panel {
+        justify-content: center;
+      }
+
+      html.vf-embed .agent-speech-card {
+        padding: 13px 14px;
+      }
+
+      html.vf-embed .transcript-value {
+        max-height: 78px;
+      }
+
+      html.vf-embed .transcript-value.assistant-value {
+        max-height: 115px;
+      }
+
+      html.vf-embed .globe-stage-wrap {
+        display: none;
+      }
+
+      html.vf-embed .bottom-nav {
+        grid-template-columns: 1fr auto;
+        height: auto;
+        min-height: 74px;
+        gap: 10px;
+        padding-top: 6px;
+      }
+
+      html.vf-embed .powered-tech-badge {
+        display: none;
+      }
+
+      html.vf-embed .symmetric-waveform {
+        width: 56px;
+      }
+
+      html.vf-embed .lang-pill-btn {
+        max-width: 240px;
+        padding: 8px 12px;
+        font-size: 11px;
+      }
+    }
+
+    /* Narrow Embedded Layout (<= 640px, e.g. 40% split-screen on laptop) */
+    @media (max-width: 640px) {
+      html.vf-embed .hud-container {
+        padding: 8px 10px 10px 10px;
+      }
+
+      html.vf-embed .top-nav {
+        height: 42px;
+        padding: 0 10px;
+        clip-path: none;
+      }
+
+      html.vf-embed .brand-title {
+        font-size: 14px;
+        letter-spacing: 1.6px;
+      }
+
+      html.vf-embed .nav-right {
+        gap: 6px;
+      }
+
+      html.vf-embed .header-eq {
+        display: none;
+      }
+
+      html.vf-embed .status-badge {
+        padding: 4px 9px;
+        font-size: 10.5px;
+        gap: 6px;
+      }
+
+      html.vf-embed .hud-disconnect-btn {
+        padding: 4px 8px;
+        font-size: 10px;
+        letter-spacing: 0.6px;
+      }
+
+      html.vf-embed .settings-btn {
+        width: 28px;
+        height: 28px;
+      }
+
+      html.vf-embed .hud-workspace {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 10px;
+        padding: 8px 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(0, 240, 255, 0.3) transparent;
+      }
+
+      html.vf-embed .mode-panel {
+        padding: 6px 8px;
+        gap: 5px;
+        flex-shrink: 0;
+      }
+
+      html.vf-embed .panel-header {
+        display: none;
+      }
+
+      html.vf-embed .mode-tab {
+        padding: 5px 9px;
+      }
+
+      html.vf-embed .mode-name {
+        font-size: 11px;
+      }
+
+      html.vf-embed .center-stage {
+        height: auto;
+        min-height: 0;
+        flex-shrink: 0;
+        padding: 2px 0;
+      }
+
+      html.vf-embed .arc-reactor-stage {
+        width: 210px;
+        height: 210px;
+      }
+
+      html.vf-embed .reactor-rings-wrap {
+        width: 200px;
+        height: 200px;
+      }
+
+      html.vf-embed .ring-outer-ticks { width: 196px; height: 196px; }
+      html.vf-embed .ring-outer-arcs { width: 184px; height: 184px; }
+      html.vf-embed .ring-mid-brackets { width: 164px; height: 164px; }
+      html.vf-embed .ring-mid-brackets::before,
+      html.vf-embed .ring-mid-brackets::after {
+        width: 20px;
+        height: 8px;
+        left: calc(50% - 10px);
+      }
+      html.vf-embed .ring-inner-radar { width: 144px; height: 144px; }
+      html.vf-embed .reactor-core { width: 126px; height: 126px; padding: 0 6px; }
+
+      html.vf-embed .core-wave-bars {
+        height: 20px;
+        gap: 3px;
+        margin-bottom: 4px;
+      }
+
+      html.vf-embed .core-bar {
+        width: 3px;
+      }
+
+      html.vf-embed .core-brand-name {
+        font-size: 11.5px;
+        letter-spacing: 1px;
+      }
+
+      html.vf-embed .core-status-prompt {
+        font-size: 8px;
+        letter-spacing: 0.9px;
+        margin-top: 4px;
+        max-width: 108px;
+      }
+
+      html.vf-embed .holo-pedestal,
+      html.vf-embed .holo-beam {
+        display: none;
+      }
+
+      html.vf-embed .speech-panel {
+        height: auto;
+        flex: 1 0 auto;
+        justify-content: flex-start;
+      }
+
+      html.vf-embed .agent-speech-card {
+        padding: 11px 12px;
+        clip-path: none;
+      }
+
+      html.vf-embed .speech-icon-box {
+        width: 28px;
+        height: 28px;
+      }
+
+      html.vf-embed .speech-title {
+        font-size: 12.5px;
+      }
+
+      html.vf-embed .speech-quote {
+        font-size: 12px;
+      }
+
+      html.vf-embed .suggested-command-box {
+        margin-top: 7px;
+        padding: 5px 8px;
+        font-size: 10.5px;
+      }
+
+      html.vf-embed .live-transcript-box {
+        margin-top: 8px;
+        padding-top: 7px;
+        font-size: 11.5px;
+        gap: 6px;
+      }
+
+      html.vf-embed .transcript-value {
+        max-height: 64px;
+      }
+
+      html.vf-embed .transcript-value.assistant-value {
+        max-height: 92px;
+      }
+
+      html.vf-embed .bottom-nav {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        height: auto;
+        min-height: 0;
+        padding-top: 6px;
+        border-top: 1px solid rgba(0, 240, 255, 0.14);
+      }
+
+      html.vf-embed .center-mic-controls {
+        order: 1;
+        gap: 10px;
+      }
+
+      html.vf-embed .bottom-nav > div:first-child {
+        order: 2;
+      }
+
+      html.vf-embed .symmetric-waveform {
+        width: 44px;
+        height: 30px;
+      }
+
+      html.vf-embed .mic-orb-btn {
+        width: 58px;
+        height: 58px;
+      }
+
+      html.vf-embed .mic-orb-core {
+        width: 46px;
+        height: 46px;
+      }
+
+      html.vf-embed .mic-svg {
+        width: 22px;
+        height: 22px;
+      }
+
+      html.vf-embed .mic-status-label {
+        font-size: 11px;
+        letter-spacing: 0.9px;
+      }
+
+      html.vf-embed .lang-pill-btn {
+        max-width: 100%;
+        padding: 7px 10px;
+        font-size: 11px;
+        clip-path: none;
+      }
+
+      html.vf-embed .lang-popup {
+        bottom: 44px;
+        width: calc(100vw - 20px);
+      }
+
+      html.vf-embed .modal-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ambient Arc Reactor Glow -->
+  <div class="ambient-arc-glow"></div>
+
+  <div class="hud-container">
+
+    <!-- ======================================================================
+         TOP NAVIGATION BAR
+         ====================================================================== -->
+    <header class="top-nav">
+      <div class="nav-left">
+        <h1 class="brand-title">VOICEFLAGS</h1>
+        <span class="brand-divider">|</span>
+        <span class="brand-subtitle">Voice-Powered Feature Management</span>
+      </div>
+
+      <div class="nav-right">
+        <button class="hud-disconnect-btn" id="topDisconnectBtn" type="button" title="Disconnect LiveKit Session">
+          Disconnect
+        </button>
+
+        <div class="status-badge state-warn" id="onlineStatusBadge">
+          <span class="status-dot"></span>
+          <span class="status-label" id="topStatusLabel">Checking Backend...</span>
+        </div>
+
+        <div class="header-eq" id="headerEq">
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+          <span class="eq-bar"></span>
+        </div>
+
+        <button class="settings-btn" id="settingsBtn" title="VoiceFlags System Info &amp; Pipeline" aria-label="System Settings">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ======================================================================
+         MAIN HUD WORKSPACE (3-COLUMN SCI-FI LAYOUT)
+         ====================================================================== -->
+    <main class="hud-workspace">
+
+      <!-- LEFT: SELECT MODE TAB PANEL (7 VOICEFLAGS CATEGORIES) -->
+      <section class="mode-panel">
+        <div class="panel-header">
+          <span class="panel-title">Select Mode</span>
+          <span class="panel-header-line"></span>
+        </div>
+
+        <div class="mode-list" id="modeList">
+
+          <!-- 1. Flag Manager -->
+          <button class="mode-tab active" data-mode="flag_manager" type="button">
+            <div class="mode-tab-content">
+              <span class="mode-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+                  <line x1="4" y1="22" x2="4" y2="15"></line>
+                </svg>
+              </span>
+              <span class="mode-name">Flag Manager</span>
+            </div>
+            <span class="mode-arrow">&gt;</span>
+          </button>
+
+          <!-- 2. Create Feature Flag -->
+          <button class="mode-tab" data-mode="create_flag" type="button">
+            <div class="mode-tab-content">
+              <span class="mode-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <line x1="12" y1="8" x2="12" y2="16"></line>
+                  <line x1="8" y1="12" x2="16" y2="12"></line>
+                </svg>
+              </span>
+              <span class="mode-name">Create Feature Flag</span>
+            </div>
+            <span class="mode-arrow">&gt;</span>
+          </button>
+
+          <!-- 3. Enable / Disable Flags -->
+          <button class="mode-tab" data-mode="toggle_flags" type="button">
+            <div class="mode-tab-content">
+              <span class="mode-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="7" width="20" height="10" rx="5"></rect>
+                  <circle cx="16" cy="12" r="3"></circle>
+                </svg>
+              </span>
+              <span class="mode-name">Enable / Disable Flags</span>
+            </div>
+            <span class="mode-arrow">&gt;</span>
+          </button>
+
+          <!-- 4. Remote Configuration -->
+          <button class="mode-tab" data-mode="remote_config" type="button">
+            <div class="mode-tab-content">
+              <span class="mode-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="4" y1="21" x2="4" y2="14"></line>
+                  <line x1="4" y1="10" x2="4" y2="3"></line>
+                  <line x1="12" y1="21" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12" y2="3"></line>
+                  <line x1="20" y1="21" x2="20" y2="16"></line>
+                  <line x1="20" y1="12" x2="20" y2="3"></line>
+                  <line x1="1" y1="14" x2="7" y2="14"></line>
+                  <line x1="9" y1="8" x2="15" y2="8"></line>
+                  <line x1="17" y1="16" x2="23" y2="16"></line>
+                </svg>
+              </span>
+              <span class="mode-name">Remote Configuration</span>
+            </div>
+            <span class="mode-arrow">&gt;</span>
+          </button>
+
+          <!-- 5. Environment Explorer -->
+          <button class="mode-tab" data-mode="env_explorer" type="button">
+            <div class="mode-tab-content">
+              <span class="mode-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                  <polyline points="2 17 12 22 22 17"></polyline>
+                  <polyline points="2 12 12 17 22 12"></polyline>
+                </svg>
+              </span>
+              <span class="mode-name">Environment Explorer</span>
+            </div>
+            <span class="mode-arrow">&gt;</span>
+          </button>
+
+          <!-- 6. Environment Compare -->
+          <button class="mode-tab" data-mode="env_compare" type="button">
+            <div class="mode-tab-content">
+              <span class="mode-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="16 3 21 3 21 8"></polyline>
+                  <line x1="4" y1="20" x2="21" y2="3"></line>
+                  <polyline points="21 16 21 21 16 21"></polyline>
+                  <line x1="15" y1="15" x2="21" y2="21"></line>
+                  <line x1="4" y1="4" x2="9" y2="9"></line>
+                </svg>
+              </span>
+              <span class="mode-name">Environment Compare</span>
+            </div>
+            <span class="mode-arrow">&gt;</span>
+          </button>
+
+          <!-- 7. Project Explorer -->
+          <button class="mode-tab" data-mode="project_explorer" type="button">
+            <div class="mode-tab-content">
+              <span class="mode-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+              </span>
+              <span class="mode-name">Project Explorer</span>
+            </div>
+            <span class="mode-arrow">&gt;</span>
+          </button>
+
+        </div>
+      </section>
+
+      <!-- CENTER: ARC REACTOR CORE -->
+      <section class="center-stage">
+        <div class="arc-reactor-stage">
+
+          <!-- Concentric Spinning HUD Rings -->
+          <div class="reactor-rings-wrap">
+            <div class="ring-outer-ticks"></div>
+            <div class="ring-outer-arcs"></div>
+            <div class="ring-mid-brackets"></div>
+            <div class="ring-inner-radar"></div>
+
+            <!-- Central Arc Reactor Core -->
+            <div class="reactor-core" id="reactorCore">
+              <div class="core-wave-bars">
+                <span class="core-bar cbar-1"></span>
+                <span class="core-bar cbar-2"></span>
+                <span class="core-bar cbar-3"></span>
+                <span class="core-bar cbar-4"></span>
+                <span class="core-bar cbar-5"></span>
+                <span class="core-bar cbar-6"></span>
+                <span class="core-bar cbar-7"></span>
+              </div>
+
+              <h2 class="core-brand-name">VOICEFLAGS</h2>
+              <span class="core-status-prompt" id="corePrompt">AWAITING COMMAND</span>
+            </div>
+          </div>
+
+          <!-- Holographic 3D Projection Platform at Base -->
+          <div class="holo-pedestal">
+            <div class="pedestal-ring ped-1"></div>
+            <div class="pedestal-ring ped-2"></div>
+            <div class="pedestal-ring ped-3"></div>
+          </div>
+          <div class="holo-beam"></div>
+
+        </div>
+      </section>
+
+      <!-- RIGHT: AI RESPONSE & HOLOGRAPHIC 3D GLOBE -->
+      <section class="speech-panel">
+
+        <!-- Speech HUD Card -->
+        <div class="agent-speech-card">
+          <div class="speech-card-inner">
+            <div class="speech-icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M12 2v20M17 5v14M22 8v8M7 5v14M2 8v8"/>
+              </svg>
+            </div>
+            <div class="speech-meta">
+              <h3 class="speech-title" id="speechHeader">Flag Manager</h3>
+              <p class="speech-quote" id="speechBody">Inspect and manage feature flags across your Flagsmith environments.</p>
+            </div>
+          </div>
+
+          <!-- Suggested Command (clearly separated from live conversation transcripts) -->
+          <div class="suggested-command-box">
+            <span class="suggested-tag">Suggested Voice Command</span>
+            <span id="suggestedCommandText">"Show all feature flags in Development."</span>
+          </div>
+
+          <!-- Real-Time Transcript & Assistant Response -->
+          <div class="live-transcript-box" id="transcriptBox">
+            <div class="transcript-row">
+              <div class="transcript-row-header">
+                <span class="speaker-label">User Transcript</span>
+                <span class="transcript-badge" id="userTranscriptState">IDLE</span>
+              </div>
+              <div class="transcript-value muted" id="liveUserTranscript">No live user speech captured yet.</div>
+            </div>
+
+            <div class="transcript-row">
+              <div class="transcript-row-header">
+                <span class="speaker-label">VoiceFlags Response</span>
+                <span class="transcript-badge" id="assistantTranscriptState">STANDBY</span>
+              </div>
+              <div class="transcript-value assistant-value muted" id="liveAssistantTranscript">Connect microphone to start a live voice session.</div>
+            </div>
+
+            <div class="connection-status-line">
+              <span class="speaker-label">Mic / Link</span>
+              <span class="conn-state-text warn" id="cardConnectionStatus">Disconnected · Mic Off</span>
+            </div>
+          </div>
+
+          <div class="error-banner" id="errorBanner" role="alert"></div>
+        </div>
+
+        <!-- Holographic 3D Rotating Globe -->
+        <div class="globe-stage-wrap">
+          <canvas id="globeCanvas" width="320" height="320"></canvas>
+          <div class="globe-telemetry" id="globeTelemetry">
+            <span id="telFlagsmith">FLAGSMITH: CHECKING...</span>
+            <span id="telProjects">PROJECTS: --</span>
+            <span id="telEnvironments">ENVIRONMENTS: --</span>
+            <span id="telLivekit">LIVEKIT: DISCONNECTED</span>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- ======================================================================
+         BOTTOM CONTROL BAR
+         ====================================================================== -->
+    <footer class="bottom-nav">
+
+      <!-- LEFT: FLAGSMITH SYSTEM INFO POPUP (RETAINS ORIGINAL POPUP STYLING) -->
+      <div style="position: relative;">
+        <button class="lang-pill-btn" id="flagsmithInfoBtn" type="button" aria-label="Flagsmith System Information">
+          <span class="lang-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path>
+              <line x1="4" y1="22" x2="4" y2="15"></line>
+            </svg>
+          </span>
+          <span class="lang-label-text" id="flagsmithBtnLabel">Flagsmith: Checking...</span>
+          <span class="lang-caret">▼</span>
+        </button>
+
+        <!-- Flagsmith System Info Popup Dropdown -->
+        <div class="lang-popup" id="flagsmithPopup">
+          <div class="lang-popup-header">
+            <span>FLAGSMITH SYSTEM INFO</span>
+            <button class="popup-refresh-btn" id="popupRefreshBtn" type="button">REFRESH</button>
+          </div>
+
+          <div class="sys-info-section">
+            <span class="sys-info-label">Organisations</span>
+            <div class="lang-grid" id="popupOrgList">
+              <div class="lang-item">Loading...</div>
+            </div>
+          </div>
+
+          <div class="sys-info-section">
+            <span class="sys-info-label">Projects</span>
+            <div class="lang-grid" id="popupProjectList">
+              <div class="lang-item">Loading...</div>
+            </div>
+          </div>
+
+          <div class="sys-info-section">
+            <span class="sys-info-label">Environments</span>
+            <div class="lang-grid env-grid" id="popupEnvList">
+              <div class="lang-item">Loading...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CENTER: SYMMETRICAL WAVEFORMS & ARC REACTOR MIC BUTTON -->
+      <div class="center-mic-controls">
+
+        <!-- Left Audio Waveform -->
+        <div class="symmetric-waveform" id="leftWaveform">
+          <span class="wave-bar" style="height: 12px;"></span>
+          <span class="wave-bar" style="height: 18px;"></span>
+          <span class="wave-bar" style="height: 28px;"></span>
+          <span class="wave-bar" style="height: 22px;"></span>
+          <span class="wave-bar" style="height: 14px;"></span>
+          <span class="wave-bar" style="height: 8px;"></span>
+        </div>
+
+        <!-- Center Glowing Mic Button -->
+        <div class="mic-button-cluster">
+          <button class="mic-orb-btn" id="voiceOrbBtn" type="button" aria-label="Connect microphone to VoiceFlags">
+            <div class="mic-spinning-ring"></div>
+            <div class="mic-orb-core">
+              <svg class="mic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" y1="19" x2="12" y2="23"></line>
+                <line x1="8" y1="23" x2="16" y2="23"></line>
+              </svg>
+            </div>
+          </button>
+          <span class="mic-status-label" id="micStatusLabel">Tap to Connect</span>
+        </div>
+
+        <!-- Right Audio Waveform -->
+        <div class="symmetric-waveform" id="rightWaveform">
+          <span class="wave-bar" style="height: 8px;"></span>
+          <span class="wave-bar" style="height: 14px;"></span>
+          <span class="wave-bar" style="height: 22px;"></span>
+          <span class="wave-bar" style="height: 28px;"></span>
+          <span class="wave-bar" style="height: 18px;"></span>
+          <span class="wave-bar" style="height: 12px;"></span>
+        </div>
+
+      </div>
+
+      <!-- RIGHT: TECHNOLOGY BADGE -->
+      <div class="powered-tech-badge">
+        <div class="powered-pill">
+          <svg class="arc-delta-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="12 2 2 22 22 22 12 2"></polygon>
+            <circle cx="12" cy="14" r="3"></circle>
+          </svg>
+          <span>POWERED BY FLAGSMITH OSS</span>
+        </div>
+      </div>
+
+    </footer>
+
+  </div>
+
+  <!-- ==========================================================================
+       HUD SYSTEM INFORMATION MODAL (OPENED BY TOP-RIGHT SETTINGS BUTTON)
+       ========================================================================== -->
+  <div class="hud-modal-backdrop" id="systemModal" role="dialog" aria-modal="true" aria-labelledby="systemModalTitle">
+    <div class="hud-modal">
+      <div class="hud-modal-header">
+        <h2 class="hud-modal-title" id="systemModalTitle">VOICEFLAGS SYSTEM TELEMETRY</h2>
+        <button class="hud-modal-close" id="closeSystemModalBtn" type="button" aria-label="Close system modal">&times;</button>
+      </div>
+
+      <div class="modal-grid">
+        <div class="modal-card-box">
+          <span class="modal-box-title">LiveKit Connection</span>
+          <span class="modal-box-value" id="modalLivekitState">Disconnected</span>
+          <span class="modal-box-sub" id="modalLivekitDetail">Room: None</span>
+        </div>
+
+        <div class="modal-card-box">
+          <span class="modal-box-title">Flagsmith Connectivity</span>
+          <span class="modal-box-value" id="modalFlagsmithState">Checking...</span>
+          <span class="modal-box-sub" id="modalFlagsmithDetail">Waiting for /api/flagsmith/status</span>
+        </div>
+
+        <div class="modal-card-box full-span">
+          <span class="modal-box-title">Organisations, Projects &amp; Environments</span>
+          <span class="modal-box-value" id="modalOrgProjSummary">Loading backend discovery data...</span>
+          <span class="modal-box-sub" id="modalEnvSummary">Environments: --</span>
+        </div>
+
+        <div class="modal-card-box full-span">
+          <span class="modal-box-title">Voice Pipeline Architecture</span>
+          <div class="pipeline-flow">
+            <span class="pipeline-node">Microphone</span>
+            <span class="pipeline-sep">→</span>
+            <span class="pipeline-node">LiveKit</span>
+            <span class="pipeline-sep">→</span>
+            <span class="pipeline-node">Deepgram Nova-3</span>
+            <span class="pipeline-sep">→</span>
+            <span class="pipeline-node">Groq GPT-OSS 20B</span>
+            <span class="pipeline-sep">→</span>
+            <span class="pipeline-node">Flagsmith Function Tools</span>
+            <span class="pipeline-sep">→</span>
+            <span class="pipeline-node">Self-hosted Flagsmith Management API</span>
+            <span class="pipeline-sep">→</span>
+            <span class="pipeline-node">LLM response</span>
+            <span class="pipeline-sep">→</span>
+            <span class="pipeline-node">Rime Coda TTS</span>
+            <span class="pipeline-sep">→</span>
+            <span class="pipeline-node">LiveKit audio playback</span>
+          </div>
+          <span class="modal-box-sub" style="margin-top: 6px;">
+            All feature modifications execute strictly through the backend voice agent's explicit verbal confirmation flow.
+          </span>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="hud-action-btn primary" id="modalRefreshStatusBtn" type="button">Refresh Status</button>
+        <button class="hud-action-btn danger" id="modalDisconnectBtn" type="button" disabled>Disconnect Session</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       JAVASCRIPT: VOICEFLAGS HUD ENGINE & LIVEKIT FULL-DUPLEX BRIDGE
+       ========================================================================== -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+
+      const IS_EMBEDDED = new URLSearchParams(window.location.search).get('embed') === '1';
+      let expectedParentOrigin = null;
+      if (IS_EMBEDDED && document.referrer) {
+        try {
+          expectedParentOrigin = new URL(document.referrer).origin;
+        } catch (_) {
+          expectedParentOrigin = null;
+        }
+      }
+
+      // Frontend operation categories only (all use the same VoiceFlags backend agent)
+      const MODES_CONFIG = {
+        flag_manager: {
+          label: 'Flag Manager',
+          description: 'Inspect and manage feature flags across your Flagsmith environments.',
+          example: 'Show all feature flags in Development.',
+          centerPrompt: 'AWAITING COMMAND'
+        },
+        create_flag: {
+          label: 'Create Feature Flag',
+          description: 'Create new feature flags with verbal confirmation before writing to Flagsmith.',
+          example: 'Create a feature flag called new_dashboard.',
+          centerPrompt: 'CREATE FEATURE FLAG'
+        },
+        toggle_flags: {
+          label: 'Enable / Disable Flags',
+          description: 'Safely toggle feature flags on or off in any environment after confirmation.',
+          example: 'Enable dark mode in Development.',
+          centerPrompt: 'TOGGLE FEATURE FLAG'
+        },
+        remote_config: {
+          label: 'Remote Configuration',
+          description: 'Inspect or update remote configuration values attached to feature flags.',
+          example: 'Set the button_colour value to blue in Development.',
+          centerPrompt: 'REMOTE CONFIG'
+        },
+        env_explorer: {
+          label: 'Environment Explorer',
+          description: 'Browse environments and inspect every active feature state inside them.',
+          example: 'List all environments and check flags in Production.',
+          centerPrompt: 'EXPLORE ENVIRONMENTS'
+        },
+        env_compare: {
+          label: 'Environment Compare',
+          description: 'Compare enabled states and remote config values across two environments.',
+          example: 'Compare Development and Production.',
+          centerPrompt: 'COMPARE ENVIRONMENTS'
+        },
+        project_explorer: {
+          label: 'Project Explorer',
+          description: 'Discover Flagsmith organisations, projects, and configured environments.',
+          example: 'Show my Flagsmith organisations and projects.',
+          centerPrompt: 'EXPLORE PROJECTS'
+        }
+      };
+
+      let activeMode = 'flag_manager';
+      let isLivekitConnected = false;
+      let isConnecting = false;
+      let livekitRoom = null;
+      let connectingRoom = null;
+      let currentRoomName = null;
+      let connectionAttemptId = 0;
+      let tokenAbortController = null;
+      let attachedAudioElements = [];
+
+      // Backend status state
+      let serverStatusData = null;
+      let flagsmithStatusData = null;
+      let lastFlagsmithError = '';
+      let lastLivekitError = '';
+
+      // Assistant response accumulation state
+      let assistantSentences = [];
+      let resetAssistantOnNextSentence = false;
+
+      // Audio Analyzers for Real-Time Physics
+      let audioCtx = null;
+      let micAnalyser = null;
+      let agentAnalyser = null;
+      let micData = new Uint8Array(32);
+      let agentData = new Uint8Array(32);
+
+      // DOM Elements
+      const modeTabs = document.querySelectorAll('.mode-tab');
+      const speechHeader = document.getElementById('speechHeader');
+      const speechBody = document.getElementById('speechBody');
+      const suggestedCommandText = document.getElementById('suggestedCommandText');
+      const corePrompt = document.getElementById('corePrompt');
+      const liveUserTranscript = document.getElementById('liveUserTranscript');
+      const userTranscriptState = document.getElementById('userTranscriptState');
+      const liveAssistantTranscript = document.getElementById('liveAssistantTranscript');
+      const assistantTranscriptState = document.getElementById('assistantTranscriptState');
+      const cardConnectionStatus = document.getElementById('cardConnectionStatus');
+      const errorBanner = document.getElementById('errorBanner');
+      const reactorCore = document.getElementById('reactorCore');
+      const voiceOrbBtn = document.getElementById('voiceOrbBtn');
+      const micStatusLabel = document.getElementById('micStatusLabel');
+
+      // Top bar elements
+      const onlineStatusBadge = document.getElementById('onlineStatusBadge');
+      const topStatusLabel = document.getElementById('topStatusLabel');
+      const headerEq = document.getElementById('headerEq');
+      const topDisconnectBtn = document.getElementById('topDisconnectBtn');
+      const settingsBtn = document.getElementById('settingsBtn');
+
+      // Globe telemetry elements
+      const telFlagsmith = document.getElementById('telFlagsmith');
+      const telProjects = document.getElementById('telProjects');
+      const telEnvironments = document.getElementById('telEnvironments');
+      const telLivekit = document.getElementById('telLivekit');
+
+      // Bottom-left Flagsmith system info popup elements
+      const flagsmithInfoBtn = document.getElementById('flagsmithInfoBtn');
+      const flagsmithBtnLabel = document.getElementById('flagsmithBtnLabel');
+      const flagsmithPopup = document.getElementById('flagsmithPopup');
+      const popupRefreshBtn = document.getElementById('popupRefreshBtn');
+      const popupOrgList = document.getElementById('popupOrgList');
+      const popupProjectList = document.getElementById('popupProjectList');
+      const popupEnvList = document.getElementById('popupEnvList');
+
+      // Settings modal elements
+      const systemModal = document.getElementById('systemModal');
+      const closeSystemModalBtn = document.getElementById('closeSystemModalBtn');
+      const modalLivekitState = document.getElementById('modalLivekitState');
+      const modalLivekitDetail = document.getElementById('modalLivekitDetail');
+      const modalFlagsmithState = document.getElementById('modalFlagsmithState');
+      const modalFlagsmithDetail = document.getElementById('modalFlagsmithDetail');
+      const modalOrgProjSummary = document.getElementById('modalOrgProjSummary');
+      const modalEnvSummary = document.getElementById('modalEnvSummary');
+      const modalRefreshStatusBtn = document.getElementById('modalRefreshStatusBtn');
+      const modalDisconnectBtn = document.getElementById('modalDisconnectBtn');
+
+      // Audio Frequency Bars
+      const coreBars = document.querySelectorAll('.core-bar');
+      const leftWaveBars = document.querySelectorAll('#leftWaveform .wave-bar');
+      const rightWaveBars = document.querySelectorAll('#rightWaveform .wave-bar');
+
+      // Web Audio Context getter
+      function getAudioContext() {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      }
+
+      // HUD Chime Synthesizer
+      function playHudChime(freq = 880, type = 'sine') {
+        try {
+          const ctx = getAudioContext();
+          if (!ctx) return;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.22);
+        } catch (_) {}
+      }
+
+      function renderErrorBanner() {
+        const errors = [];
+        if (lastLivekitError) errors.push(`LiveKit: ${lastLivekitError}`);
+        if (lastFlagsmithError) errors.push(`Flagsmith: ${lastFlagsmithError}`);
+
+        if (errors.length > 0) {
+          errorBanner.textContent = errors.join(' | ');
+          errorBanner.classList.add('show');
+        } else {
+          errorBanner.textContent = '';
+          errorBanner.classList.remove('show');
+        }
+      }
+
+      function setTopBadge(label, stateClass) {
+        topStatusLabel.textContent = label;
+        onlineStatusBadge.className = 'status-badge ' + stateClass;
+      }
+
+      function setCardConnection(text, stateClass) {
+        cardConnectionStatus.textContent = text;
+        cardConnectionStatus.className = 'conn-state-text ' + stateClass;
+      }
+
+      function syncDisconnectControls() {
+        if (isLivekitConnected) {
+          topDisconnectBtn.classList.add('visible');
+          modalDisconnectBtn.disabled = false;
+          headerEq.classList.add('live');
+        } else {
+          topDisconnectBtn.classList.remove('visible');
+          modalDisconnectBtn.disabled = true;
+          headerEq.classList.remove('live');
+        }
+      }
+
+      function syncConnectionBadges() {
+        if (isLivekitConnected && livekitRoom) {
+          const micEnabled = livekitRoom.localParticipant.isMicrophoneEnabled;
+          setTopBadge(micEnabled ? 'Voice Active' : 'Mic Muted', micEnabled ? 'state-online' : 'state-warn');
+          telLivekit.textContent = micEnabled ? 'LIVEKIT: CONNECTED (MIC ON)' : 'LIVEKIT: CONNECTED (MUTED)';
+          telLivekit.classList.remove('telemetry-err');
+          modalLivekitState.textContent = micEnabled ? 'Connected (Microphone Active)' : 'Connected (Microphone Muted)';
+          modalLivekitDetail.textContent = `Room: ${currentRoomName || 'Active'}`;
+        } else if (isConnecting) {
+          setTopBadge('Connecting...', 'state-warn');
+          telLivekit.textContent = 'LIVEKIT: CONNECTING...';
+          telLivekit.classList.remove('telemetry-err');
+          modalLivekitState.textContent = 'Connecting...';
+          modalLivekitDetail.textContent = 'Requesting token from /api/token';
+        } else if (lastLivekitError) {
+          setTopBadge('LiveKit Error', 'state-error');
+          telLivekit.textContent = 'LIVEKIT: ERROR';
+          telLivekit.classList.add('telemetry-err');
+          modalLivekitState.textContent = 'Connection Error';
+          modalLivekitDetail.textContent = lastLivekitError;
+        } else if (lastFlagsmithError) {
+          setTopBadge('Flagsmith Error', 'state-error');
+          telLivekit.textContent = 'LIVEKIT: DISCONNECTED';
+          telLivekit.classList.remove('telemetry-err');
+          modalLivekitState.textContent = 'Disconnected';
+          modalLivekitDetail.textContent = serverStatusData && serverStatusData.livekit_configured
+            ? 'LiveKit configured on backend (idle)'
+            : 'Check LiveKit credentials in .env';
+        } else if (flagsmithStatusData && flagsmithStatusData.connected) {
+          setTopBadge('Flagsmith Ready', 'state-online');
+          telLivekit.textContent = 'LIVEKIT: DISCONNECTED';
+          telLivekit.classList.remove('telemetry-err');
+          modalLivekitState.textContent = 'Disconnected (Ready)';
+          modalLivekitDetail.textContent = serverStatusData && serverStatusData.livekit_configured
+            ? 'Configured on backend · Tap mic to connect'
+            : 'LiveKit credentials not configured in .env';
+        } else {
+          setTopBadge('Disconnected', 'state-warn');
+          telLivekit.textContent = 'LIVEKIT: DISCONNECTED';
+          telLivekit.classList.remove('telemetry-err');
+          modalLivekitState.textContent = 'Disconnected';
+          modalLivekitDetail.textContent = 'Not connected to a room';
+        }
+
+        syncDisconnectControls();
+        renderErrorBanner();
+      }
+
+      // Render helper for popup item lists (uses textContent only — safe from injection)
+      function populateListContainer(container, items, emptyText, isError = false, highlight = false) {
+        container.innerHTML = '';
+        if (!items || items.length === 0) {
+          const el = document.createElement('div');
+          el.className = isError ? 'lang-item error-item' : 'lang-item';
+          el.textContent = emptyText;
+          container.appendChild(el);
+          return;
+        }
+        items.forEach(text => {
+          const el = document.createElement('div');
+          el.className = 'lang-item' + (highlight ? ' highlight' : '');
+          el.textContent = text;
+          container.appendChild(el);
+        });
+      }
+
+      // =========================================================================
+      // BACKEND STATUS & FLAGSMITH DISCOVERY (/api/status, /api/flagsmith/status)
+      // =========================================================================
+      async function refreshSystemStatus() {
+        flagsmithBtnLabel.textContent = 'Flagsmith: Checking...';
+        telFlagsmith.textContent = 'FLAGSMITH: CHECKING...';
+        telFlagsmith.classList.remove('telemetry-err');
+        modalFlagsmithState.textContent = 'Checking...';
+
+        // 1. Check /api/status
+        try {
+          const statusRes = await fetch('/api/status', { cache: 'no-store' });
+          if (!statusRes.ok) {
+            throw new Error(`/api/status returned HTTP ${statusRes.status}`);
+          }
+          serverStatusData = await statusRes.json();
+          if (!serverStatusData.livekit_configured && !isLivekitConnected) {
+            lastLivekitError = 'LiveKit credentials are not configured in .env.';
+            setCardConnection('LiveKit Not Configured', 'err');
+          } else if (!isLivekitConnected && lastLivekitError === 'LiveKit credentials are not configured in .env.') {
+            lastLivekitError = '';
+          }
+        } catch (err) {
+          serverStatusData = null;
+          flagsmithStatusData = null;
+          lastFlagsmithError = `Backend unreachable (${err.message})`;
+          flagsmithBtnLabel.textContent = 'Flagsmith: Server Offline';
+          telFlagsmith.textContent = 'FLAGSMITH: SERVER OFFLINE';
+          telFlagsmith.classList.add('telemetry-err');
+          telProjects.textContent = 'PROJECTS: --';
+          telEnvironments.textContent = 'ENVIRONMENTS: --';
+          modalFlagsmithState.textContent = 'Backend Unreachable';
+          modalFlagsmithDetail.textContent = err.message;
+          modalOrgProjSummary.textContent = 'Unavailable while backend server is unreachable.';
+          modalEnvSummary.textContent = 'Environments: --';
+          populateListContainer(popupOrgList, [], 'Backend unreachable', true);
+          populateListContainer(popupProjectList, [], 'Backend unreachable', true);
+          populateListContainer(popupEnvList, [], 'Backend unreachable', true);
+          if (!isLivekitConnected) {
+            setCardConnection('Backend Server Unreachable', 'err');
+          }
+          syncConnectionBadges();
+          return;
+        }
+
+        // 2. Check /api/flagsmith/status
+        try {
+          const fsRes = await fetch('/api/flagsmith/status', { cache: 'no-store' });
+          const fsJson = await fsRes.json().catch(() => null);
+
+          if (!fsRes.ok || !fsJson || !fsJson.connected) {
+            const msg = (fsJson && fsJson.message) || `Flagsmith API returned HTTP ${fsRes.status}`;
+            flagsmithStatusData = null;
+            lastFlagsmithError = msg;
+
+            flagsmithBtnLabel.textContent = 'Flagsmith: Disconnected';
+            telFlagsmith.textContent = 'FLAGSMITH: DISCONNECTED';
+            telFlagsmith.classList.add('telemetry-err');
+            telProjects.textContent = 'PROJECTS: --';
+            telEnvironments.textContent = 'ENVIRONMENTS: --';
+
+            modalFlagsmithState.textContent = 'Disconnected';
+            modalFlagsmithDetail.textContent = msg;
+            modalOrgProjSummary.textContent = 'Could not load organisations or projects.';
+            modalEnvSummary.textContent = 'Environments: Unavailable';
+
+            populateListContainer(popupOrgList, [], 'Unavailable', true);
+            populateListContainer(popupProjectList, [], 'Unavailable', true);
+            populateListContainer(popupEnvList, [], msg, true);
+
+            if (!isLivekitConnected) {
+              setCardConnection('Disconnected · Flagsmith Offline', 'err');
+            }
+            syncConnectionBadges();
+            return;
+          }
+
+          flagsmithStatusData = fsJson;
+          lastFlagsmithError = '';
+
+          const orgs = Array.isArray(fsJson.organisations) ? fsJson.organisations : [];
+          const projects = Array.isArray(fsJson.projects) ? fsJson.projects : [];
+          const envs = Array.isArray(fsJson.environments) ? fsJson.environments : [];
+
+          const orgNames = orgs.map(o => o.name).filter(Boolean);
+          const projNames = projects.map(p => p.name).filter(Boolean);
+          const envNames = envs.map(e => e.name).filter(Boolean);
+
+          const projCount = typeof fsJson.projects_count === 'number' ? fsJson.projects_count : projects.length;
+          const envCount = typeof fsJson.environments_count === 'number' ? fsJson.environments_count : envs.length;
+
+          flagsmithBtnLabel.textContent = `Flagsmith: ${projCount} Proj • ${envCount} Env`;
+
+          telFlagsmith.textContent = 'FLAGSMITH: CONNECTED';
+          telFlagsmith.classList.remove('telemetry-err');
+          telProjects.textContent = `PROJECTS: ${projCount}`;
+          telEnvironments.textContent = `ENVIRONMENTS: ${envCount}`;
+
+          populateListContainer(popupOrgList, orgNames, 'No organisations found', false, true);
+          populateListContainer(popupProjectList, projNames, 'No projects found', false, true);
+          populateListContainer(popupEnvList, envNames, 'No environments found', false, false);
+
+          modalFlagsmithState.textContent = 'Connected';
+          modalFlagsmithDetail.textContent = fsJson.api_url ? `API: ${fsJson.api_url}` : 'Self-hosted Flagsmith reachable';
+          modalOrgProjSummary.textContent =
+            `Organisations: ${orgNames.length ? orgNames.join(', ') : 'None'} | ` +
+            `Projects: ${projNames.length ? projNames.join(', ') : 'None'}`;
+          modalEnvSummary.textContent =
+            `Environments (${envCount}): ${envNames.length ? envNames.join(', ') : 'None'}`;
+
+          if (!isLivekitConnected && !lastLivekitError) {
+            setCardConnection('Disconnected · Mic Off', 'warn');
+          }
+          syncConnectionBadges();
+        } catch (err) {
+          flagsmithStatusData = null;
+          lastFlagsmithError = err.message;
+          flagsmithBtnLabel.textContent = 'Flagsmith: Error';
+          telFlagsmith.textContent = 'FLAGSMITH: ERROR';
+          telFlagsmith.classList.add('telemetry-err');
+          telProjects.textContent = 'PROJECTS: --';
+          telEnvironments.textContent = 'ENVIRONMENTS: --';
+          modalFlagsmithState.textContent = 'Connection Error';
+          modalFlagsmithDetail.textContent = err.message;
+          populateListContainer(popupOrgList, [], 'Error loading status', true);
+          populateListContainer(popupProjectList, [], 'Error loading status', true);
+          populateListContainer(popupEnvList, [], err.message, true);
+          syncConnectionBadges();
+        }
+      }
+
+      // Flagsmith System Info Popup Toggle
+      flagsmithInfoBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        flagsmithInfoBtn.classList.toggle('open');
+        flagsmithPopup.classList.toggle('show');
+        playHudChime(640);
+      });
+
+      popupRefreshBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playHudChime(760);
+        refreshSystemStatus();
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!flagsmithPopup.contains(e.target) && !flagsmithInfoBtn.contains(e.target)) {
+          flagsmithInfoBtn.classList.remove('open');
+          flagsmithPopup.classList.remove('show');
+        }
+      });
+
+      // Settings / System Info Modal Handlers
+      settingsBtn.addEventListener('click', () => {
+        playHudChime(720);
+        systemModal.classList.add('open');
+        refreshSystemStatus();
+      });
+
+      closeSystemModalBtn.addEventListener('click', () => {
+        systemModal.classList.remove('open');
+      });
+
+      systemModal.addEventListener('click', (e) => {
+        if (e.target === systemModal) {
+          systemModal.classList.remove('open');
+        }
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && systemModal.classList.contains('open')) {
+          systemModal.classList.remove('open');
+        }
+      });
+
+      modalRefreshStatusBtn.addEventListener('click', () => {
+        playHudChime(760);
+        refreshSystemStatus();
+      });
+
+      // Frontend Category Selector (UI guidance only — never sends set_mode or executes actions)
+      function switchMode(modeKey) {
+        if (!MODES_CONFIG[modeKey]) return;
+        activeMode = modeKey;
+        const config = MODES_CONFIG[modeKey];
+
+        modeTabs.forEach(tab => {
+          if (tab.dataset.mode === modeKey) {
+            tab.classList.add('active');
+          } else {
+            tab.classList.remove('active');
+          }
+        });
+
+        playHudChime(950, 'triangle');
+
+        speechHeader.style.opacity = '0';
+        speechBody.style.opacity = '0';
+        if (!isLivekitConnected) {
+          corePrompt.style.opacity = '0';
+        }
+
+        setTimeout(() => {
+          speechHeader.textContent = config.label;
+          speechBody.textContent = config.description;
+          suggestedCommandText.textContent = `"${config.example}"`;
+
+          if (!isLivekitConnected) {
+            corePrompt.textContent = config.centerPrompt;
+            corePrompt.style.opacity = '1';
+          }
+
+          speechHeader.style.opacity = '1';
+          speechBody.style.opacity = '1';
+        }, 140);
+      }
+
+      modeTabs.forEach(tab => {
+        tab.addEventListener('click', () => switchMode(tab.dataset.mode));
+      });
+
+      // =========================================================================
+      // LIVEKIT REAL-TIME VOICE AGENT INTEGRATION
+      // =========================================================================
+      function cleanupAttachedAudio() {
+        attachedAudioElements.forEach(el => {
+          try {
+            el.pause();
+            el.remove();
+          } catch (_) {}
+        });
+        attachedAudioElements = [];
+      }
+
+      async function stopRoomCleanly(room) {
+        if (!room) return;
+        try {
+          if (room.localParticipant) {
+            try {
+              await room.localParticipant.setMicrophoneEnabled(false);
+            } catch (_) {}
+            if (room.localParticipant.trackPublications) {
+              room.localParticipant.trackPublications.forEach(pub => {
+                if (pub && pub.track && typeof pub.track.stop === 'function') {
+                  try { pub.track.stop(); } catch (_) {}
+                }
+              });
+            }
+          }
+        } catch (_) {}
+        try {
+          await room.disconnect();
+        } catch (_) {}
+      }
+
+      function attachRemoteAudioTrack(track, room, actx) {
+        if (track.kind !== LivekitClient.Track.Kind.Audio) return;
+
+        const audioEl = track.attach();
+        audioEl.autoplay = true;
+        audioEl.style.display = 'none';
+        document.body.appendChild(audioEl);
+        attachedAudioElements.push(audioEl);
+        audioEl.play().catch(() => room.startAudio());
+
+        try {
+          if (actx) {
+            if (actx.state === 'suspended') actx.resume();
+            agentAnalyser = actx.createAnalyser();
+            agentAnalyser.fftSize = 64;
+            agentData = new Uint8Array(agentAnalyser.frequencyBinCount);
+            const mediaStream = new MediaStream([track.mediaStreamTrack]);
+            const source = actx.createMediaStreamSource(mediaStream);
+            source.connect(agentAnalyser);
+          }
+        } catch (err) {
+          console.warn('[LiveKit] Agent analyser error:', err);
+        }
+      }
+
+      function resetDisconnectedSession() {
+        isLivekitConnected = false;
+        isConnecting = false;
+        livekitRoom = null;
+        connectingRoom = null;
+        currentRoomName = null;
+        micAnalyser = null;
+        agentAnalyser = null;
+        cleanupAttachedAudio();
+
+        voiceOrbBtn.classList.remove('listening', 'muted');
+        voiceOrbBtn.setAttribute('aria-label', 'Connect microphone to VoiceFlags');
+        reactorCore.classList.remove('speaking');
+        micStatusLabel.textContent = 'Tap to Connect';
+        corePrompt.textContent = MODES_CONFIG[activeMode].centerPrompt;
+        userTranscriptState.textContent = 'IDLE';
+        assistantTranscriptState.textContent = 'STANDBY';
+
+        if (!lastLivekitError && !lastFlagsmithError) {
+          setCardConnection('Disconnected · Mic Off', 'warn');
+        }
+        syncConnectionBadges();
+        notifyParentState();
+      }
+
+      function notifyParentState() {
+        if (
+          !IS_EMBEDDED ||
+          !window.parent ||
+          window.parent === window ||
+          !expectedParentOrigin ||
+          expectedParentOrigin === 'null'
+        ) {
+          return;
+        }
+        try {
+          const micEnabled = Boolean(
+            isLivekitConnected &&
+            livekitRoom &&
+            livekitRoom.localParticipant &&
+            livekitRoom.localParticipant.isMicrophoneEnabled
+          );
+          window.parent.postMessage(
+            {
+              type: 'voiceflags:state',
+              connected: isLivekitConnected,
+              connecting: isConnecting,
+              micEnabled,
+              room: currentRoomName,
+            },
+            expectedParentOrigin
+          );
+        } catch (_) {}
+      }
+
+      async function disconnectVoiceFlags(silent = false) {
+        const disconnectAttemptId = ++connectionAttemptId;
+
+        if (tokenAbortController) {
+          try {
+            tokenAbortController.abort();
+          } catch (_) {}
+          tokenAbortController = null;
+        }
+
+        const activeRoom = livekitRoom;
+        const pendingRoom = connectingRoom;
+        livekitRoom = null;
+        connectingRoom = null;
+        lastLivekitError = '';
+
+        resetDisconnectedSession();
+
+        await stopRoomCleanly(activeRoom);
+        if (pendingRoom && pendingRoom !== activeRoom) {
+          await stopRoomCleanly(pendingRoom);
+        }
+
+        if (disconnectAttemptId !== connectionAttemptId) {
+          return;
+        }
+
+        if (!silent) {
+          playHudChime(440, 'sine');
+        }
+      }
+
+      function updateMicUiState(micEnabled) {
+        if (!isLivekitConnected) return;
+        if (micEnabled) {
+          voiceOrbBtn.classList.add('listening');
+          voiceOrbBtn.classList.remove('muted');
+          voiceOrbBtn.setAttribute('aria-label', 'Mute microphone');
+          micStatusLabel.textContent = 'Listening · Tap to Mute';
+          corePrompt.textContent = 'LISTENING';
+          setCardConnection('Connected · Mic Active', 'ok');
+        } else {
+          voiceOrbBtn.classList.remove('listening');
+          voiceOrbBtn.classList.add('muted');
+          voiceOrbBtn.setAttribute('aria-label', 'Unmute microphone');
+          micStatusLabel.textContent = 'Muted · Tap to Unmute';
+          corePrompt.textContent = 'MIC MUTED';
+          setCardConnection('Connected · Mic Muted', 'warn');
+        }
+        syncConnectionBadges();
+        notifyParentState();
+      }
+
+      async function requestLivekitToken(signal) {
+        const res = await fetch('/api/token', {
+          method: 'GET',
+          headers: {
+            'X-VoiceFlags-Request': '1',
+          },
+          credentials: 'same-origin',
+          cache: 'no-store',
+          signal,
+        });
+
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data) {
+          const detail = (data && (data.error || data.message || data.detail)) || `HTTP ${res.status}`;
+          throw new Error(`Token request failed (${detail})`);
+        }
+
+        if (data.configured === false) {
+          throw new Error(data.message || 'LiveKit credentials are not configured in .env.');
+        }
+
+        const token = data.token || data.access_token;
+        const url = data.url || data.livekit_url || data.ws_url;
+        const roomName = data.room || data.room_name || data.roomName || 'voiceflags-room';
+
+        if (!token || !url) {
+          throw new Error('Backend /api/token did not return token and LiveKit URL.');
+        }
+
+        return { token, url, roomName };
+      }
+
+      async function connectVoiceFlags() {
+        if (isConnecting || isLivekitConnected) return;
+
+        if (typeof LivekitClient === 'undefined' || !LivekitClient.Room) {
+          lastLivekitError = 'LiveKit client SDK failed to load.';
+          setCardConnection('LiveKit SDK Unavailable', 'err');
+          syncConnectionBadges();
+          return;
+        }
+
+        const attemptId = ++connectionAttemptId;
+        isConnecting = true;
+        lastLivekitError = '';
+        micStatusLabel.textContent = 'Connecting...';
+        corePrompt.textContent = 'ESTABLISHING LINK';
+        setCardConnection('Connecting to LiveKit...', 'warn');
+        syncConnectionBadges();
+        notifyParentState();
+        playHudChime(780, 'sine');
+
+        const actx = getAudioContext();
+        const abortController = new AbortController();
+        tokenAbortController = abortController;
+
+        let room = null;
+        try {
+          const { token, url, roomName } = await requestLivekitToken(abortController.signal);
+          if (tokenAbortController === abortController) {
+            tokenAbortController = null;
+          }
+
+          if (attemptId !== connectionAttemptId) {
+            return;
+          }
+
+          room = new LivekitClient.Room({
+            adaptiveStream: true,
+            dynacast: true,
+            audioCaptureDefaults: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            },
+          });
+          connectingRoom = room;
+
+          room.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
+            if (attemptId !== connectionAttemptId) return;
+            if (room !== livekitRoom && room !== connectingRoom) return;
+            attachRemoteAudioTrack(track, room, actx);
+          });
+
+          room.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track) => {
+            try {
+              track.detach().forEach(el => el.remove());
+            } catch (_) {}
+            if (attemptId !== connectionAttemptId) return;
+            if (room !== livekitRoom && room !== connectingRoom) return;
+            if (track.kind === LivekitClient.Track.Kind.Audio) {
+              agentAnalyser = null;
+              reactorCore.classList.remove('speaking');
+            }
+          });
+
+          room.on(LivekitClient.RoomEvent.DataReceived, (payload) => {
+            if (attemptId !== connectionAttemptId || room !== livekitRoom) return;
+            try {
+              const decoded = new TextDecoder().decode(payload);
+              const msg = JSON.parse(decoded);
+
+              if (msg.type === 'transcript' && msg.transcript) {
+                liveUserTranscript.textContent = msg.transcript;
+                liveUserTranscript.classList.remove('muted');
+                liveUserTranscript.scrollTop = liveUserTranscript.scrollHeight;
+                userTranscriptState.textContent = msg.is_final ? 'FINAL' : 'LISTENING';
+                if (msg.is_final) {
+                  resetAssistantOnNextSentence = true;
+                }
+              } else if (msg.type === 'assistant_transcript' && msg.transcript) {
+                if (resetAssistantOnNextSentence) {
+                  assistantSentences = [];
+                  resetAssistantOnNextSentence = false;
+                }
+                assistantSentences.push(msg.transcript);
+                if (assistantSentences.length > 6) {
+                  assistantSentences = assistantSentences.slice(-6);
+                }
+                liveAssistantTranscript.textContent = assistantSentences.join(' ');
+                liveAssistantTranscript.classList.remove('muted');
+                liveAssistantTranscript.scrollTop = liveAssistantTranscript.scrollHeight;
+                assistantTranscriptState.textContent = 'LIVE';
+              }
+            } catch (err) {
+              console.warn('[LiveKit] Ignoring malformed data packet:', err);
+            }
+          });
+
+          room.on(LivekitClient.RoomEvent.Disconnected, () => {
+            if (attemptId !== connectionAttemptId) return;
+            if (room !== livekitRoom) return;
+            resetDisconnectedSession();
+          });
+
+          await room.connect(url, token);
+
+          if (attemptId !== connectionAttemptId) {
+            if (connectingRoom === room) connectingRoom = null;
+            await stopRoomCleanly(room);
+            return;
+          }
+
+          await room.startAudio().catch(() => {});
+
+          if (attemptId !== connectionAttemptId) {
+            if (connectingRoom === room) connectingRoom = null;
+            await stopRoomCleanly(room);
+            return;
+          }
+
+          await room.localParticipant.setMicrophoneEnabled(true);
+
+          if (attemptId !== connectionAttemptId) {
+            if (connectingRoom === room) connectingRoom = null;
+            await stopRoomCleanly(room);
+            return;
+          }
+
+          // Attach local microphone analyser for symmetrical HUD waveforms
+          try {
+            const micPub = Array.from(room.localParticipant.audioTrackPublications.values())[0];
+            if (actx && micPub && micPub.track && micPub.track.mediaStreamTrack) {
+              if (actx.state === 'suspended') actx.resume();
+              micAnalyser = actx.createAnalyser();
+              micAnalyser.fftSize = 64;
+              micData = new Uint8Array(micAnalyser.frequencyBinCount);
+              const localStream = new MediaStream([micPub.track.mediaStreamTrack]);
+              const localSource = actx.createMediaStreamSource(localStream);
+              localSource.connect(micAnalyser);
+            }
+          } catch (err) {
+            console.warn('[LiveKit] Local mic analyser error:', err);
+          }
+
+          // Attach any already-published remote audio tracks
+          room.remoteParticipants.forEach(participant => {
+            participant.audioTrackPublications.forEach(pub => {
+              if (pub.track) {
+                attachRemoteAudioTrack(pub.track, room, actx);
+              }
+            });
+          });
+
+          livekitRoom = room;
+          connectingRoom = null;
+          currentRoomName = room.name || roomName;
+          isConnecting = false;
+          isLivekitConnected = true;
+
+          assistantSentences = [];
+          resetAssistantOnNextSentence = false;
+          liveAssistantTranscript.textContent = 'Connected. Waiting for VoiceFlags greeting...';
+          liveAssistantTranscript.classList.add('muted');
+          assistantTranscriptState.textContent = 'READY';
+          userTranscriptState.textContent = 'LISTENING';
+
+          playHudChime(1040, 'sine');
+          updateMicUiState(true);
+        } catch (err) {
+          if (tokenAbortController === abortController) {
+            tokenAbortController = null;
+          }
+          if (connectingRoom === room) {
+            connectingRoom = null;
+          }
+          if (room) {
+            await stopRoomCleanly(room);
+          }
+          if (attemptId !== connectionAttemptId) {
+            return;
+          }
+
+          isConnecting = false;
+          isLivekitConnected = false;
+          livekitRoom = null;
+          connectingRoom = null;
+          lastLivekitError = err && err.message ? err.message : 'Unable to connect to LiveKit.';
+          setCardConnection('Connection Failed · Tap to Retry', 'err');
+          resetDisconnectedSession();
+        }
+      }
+
+      async function toggleMicrophone() {
+        if (!isLivekitConnected || !livekitRoom || !livekitRoom.localParticipant) return;
+        const activeAttemptId = connectionAttemptId;
+        const activeRoom = livekitRoom;
+        try {
+          const nextState = !activeRoom.localParticipant.isMicrophoneEnabled;
+          await activeRoom.localParticipant.setMicrophoneEnabled(nextState);
+          if (activeAttemptId !== connectionAttemptId || livekitRoom !== activeRoom) return;
+          playHudChime(nextState ? 920 : 520, 'triangle');
+          updateMicUiState(nextState);
+        } catch (err) {
+          if (activeAttemptId !== connectionAttemptId || livekitRoom !== activeRoom) return;
+          lastLivekitError = err.message || 'Microphone toggle failed.';
+          syncConnectionBadges();
+        }
+      }
+
+      // Mic Orb Click: Connect when idle, toggle mute/unmute when connected
+      voiceOrbBtn.addEventListener('click', () => {
+        if (isConnecting) return;
+        if (!isLivekitConnected) {
+          connectVoiceFlags();
+        } else {
+          toggleMicrophone();
+        }
+      });
+
+      // Disconnect Buttons (Top HUD & System Modal)
+      topDisconnectBtn.addEventListener('click', () => disconnectVoiceFlags());
+      modalDisconnectBtn.addEventListener('click', () => {
+        disconnectVoiceFlags();
+        systemModal.classList.remove('open');
+      });
+
+      // Embedded Parent Window Control Bridge (?embed=1)
+      if (IS_EMBEDDED) {
+        window.addEventListener('message', (event) => {
+          if (!expectedParentOrigin || expectedParentOrigin === 'null') return;
+          if (!window.parent || window.parent === window) return;
+          if (event.source !== window.parent) return;
+          if (event.origin !== expectedParentOrigin) return;
+          const payload = event.data;
+          if (!payload || typeof payload !== 'object') return;
+
+          if (payload.type === 'voiceflags:disconnect') {
+            disconnectVoiceFlags(true);
+          } else if (payload.type === 'voiceflags:mute' && isLivekitConnected && livekitRoom) {
+            if (livekitRoom.localParticipant.isMicrophoneEnabled) {
+              toggleMicrophone();
+            }
+          } else if (payload.type === 'voiceflags:unmute' && isLivekitConnected && livekitRoom) {
+            if (!livekitRoom.localParticipant.isMicrophoneEnabled) {
+              toggleMicrophone();
+            }
+          } else if (payload.type === 'voiceflags:toggle_mic' && isLivekitConnected) {
+            toggleMicrophone();
+          } else if (payload.type === 'voiceflags:refresh_status') {
+            refreshSystemStatus();
+          }
+        });
+      }
+
+      // Cleanly cancel pending token requests, unfinished connects, mic & LiveKit on unload
+      window.addEventListener('pagehide', () => {
+        if (livekitRoom || connectingRoom || tokenAbortController || isConnecting) {
+          disconnectVoiceFlags(true);
+        }
+      });
+
+      // =========================================================================
+      // REAL-TIME AUDIO WAVEFORM ENGINE
+      // =========================================================================
+      let wavePhase = 0;
+
+      function animateWaveforms() {
+        wavePhase += 0.08;
+
+        let agentLevel = 0;
+        if (agentAnalyser && isLivekitConnected) {
+          agentAnalyser.getByteFrequencyData(agentData);
+          let sum = 0;
+          for (let i = 0; i < agentData.length; i++) sum += agentData[i];
+          agentLevel = sum / (agentData.length * 255);
+        }
+
+        let micLevel = 0;
+        const micActive = Boolean(
+          micAnalyser &&
+          isLivekitConnected &&
+          livekitRoom &&
+          livekitRoom.localParticipant &&
+          livekitRoom.localParticipant.isMicrophoneEnabled
+        );
+        if (micActive) {
+          micAnalyser.getByteFrequencyData(micData);
+          let sum = 0;
+          for (let i = 0; i < micData.length; i++) sum += micData[i];
+          micLevel = sum / (micData.length * 255);
+        }
+
+        // Reactor core speaking state driven by remote TTS audio energy
+        if (isLivekitConnected && agentLevel > 0.045) {
+          reactorCore.classList.add('speaking');
+          corePrompt.textContent = 'VOICEFLAGS SPEAKING';
+        } else {
+          reactorCore.classList.remove('speaking');
+          if (isLivekitConnected && livekitRoom && livekitRoom.localParticipant) {
+            corePrompt.textContent = livekitRoom.localParticipant.isMicrophoneEnabled
+              ? 'LISTENING'
+              : 'MIC MUTED';
+          }
+        }
+
+        // Core center frequency bars (agent speech > mic speech > calm idle pulse)
+        const activeEnergy = Math.max(agentLevel, micLevel * 0.85);
+        coreBars.forEach((bar, i) => {
+          const centerWeight = 1 - Math.abs(i - 3) / 4;
+          const idleHeight = 7 + Math.sin(wavePhase + i * 0.7) * 4 * centerWeight;
+          const liveHeight = activeEnergy > 0.02
+            ? 8 + activeEnergy * 34 * centerWeight + Math.sin(wavePhase * 2.2 + i) * 4
+            : idleHeight;
+          bar.style.height = `${Math.max(5, Math.min(32, liveHeight)).toFixed(1)}px`;
+        });
+
+        // Symmetrical bottom waveforms
+        const sideEnergy = Math.max(micLevel, agentLevel * 0.75);
+        leftWaveBars.forEach((bar, i) => {
+          const mirrorIdx = rightWaveBars.length - 1 - i;
+          const envelope = 0.45 + (i / leftWaveBars.length) * 0.55;
+          const h = sideEnergy > 0.02
+            ? 6 + sideEnergy * 38 * envelope + Math.abs(Math.sin(wavePhase * 1.9 + i * 0.8)) * 5
+            : 6 + Math.abs(Math.sin(wavePhase * 0.7 + i * 0.6)) * 10 * envelope;
+          const clamped = `${Math.max(5, Math.min(34, h)).toFixed(1)}px`;
+          bar.style.height = clamped;
+          if (rightWaveBars[mirrorIdx]) {
+            rightWaveBars[mirrorIdx].style.height = clamped;
+          }
+        });
+
+        requestAnimationFrame(animateWaveforms);
+      }
+
+      // =========================================================================
+      // HOLOGRAPHIC 3D ROTATING GLOBE (CANVAS)
+      // =========================================================================
+      const globeCanvas = document.getElementById('globeCanvas');
+      const globeCtx = globeCanvas ? globeCanvas.getContext('2d') : null;
+      let globeRotation = 0;
+
+      // Pre-generate Fibonacci sphere points for crisp sci-fi hologram nodes
+      const globePoints = [];
+      const NUM_POINTS = 150;
+      const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+      for (let i = 0; i < NUM_POINTS; i++) {
+        const y = 1 - (i / (NUM_POINTS - 1)) * 2;
+        const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
+        const theta = GOLDEN_ANGLE * i;
+        globePoints.push({
+          x: Math.cos(theta) * radiusAtY,
+          y,
+          z: Math.sin(theta) * radiusAtY,
+          highlight: i % 13 === 0,
+        });
+      }
+
+      function renderGlobe() {
+        if (globeCtx && globeCanvas && globeCanvas.offsetParent !== null) {
+          const w = globeCanvas.width;
+          const h = globeCanvas.height;
+          const cx = w / 2;
+          const cy = h / 2;
+          const r = Math.min(w, h) * 0.36;
+
+          globeCtx.clearRect(0, 0, w, h);
+          globeRotation += isLivekitConnected ? 0.011 : 0.005;
+
+          const cosR = Math.cos(globeRotation);
+          const sinR = Math.sin(globeRotation);
+
+          // Outer holographic orbital rings
+          globeCtx.save();
+          globeCtx.strokeStyle = 'rgba(0, 240, 255, 0.2)';
+          globeCtx.lineWidth = 1;
+          globeCtx.beginPath();
+          globeCtx.arc(cx, cy, r * 1.16, 0, Math.PI * 2);
+          globeCtx.stroke();
+
+          globeCtx.strokeStyle = 'rgba(0, 168, 255, 0.25)';
+          globeCtx.setLineDash([4, 6]);
+          globeCtx.beginPath();
+          globeCtx.ellipse(cx, cy, r * 1.24, r * 0.42, -0.25, 0, Math.PI * 2);
+          globeCtx.stroke();
+          globeCtx.restore();
+
+          // Project and draw 3D sphere nodes
+          const projected = globePoints.map(pt => {
+            const xRot = pt.x * cosR - pt.z * sinR;
+            const zRot = pt.x * sinR + pt.z * cosR;
+            const depth = (zRot + 1.4) / 2.4;
+            return {
+              sx: cx + xRot * r,
+              sy: cy + pt.y * r,
+              z: zRot,
+              alpha: Math.max(0.12, Math.min(0.95, depth)),
+              size: pt.highlight ? 2.6 * depth + 0.8 : 1.4 * depth + 0.5,
+              highlight: pt.highlight,
+            };
+          });
+
+          // Subtle meridian links between nearby front-facing highlight nodes
+          globeCtx.strokeStyle = 'rgba(0, 240, 255, 0.16)';
+          globeCtx.lineWidth = 0.8;
+          for (let i = 0; i < projected.length; i++) {
+            const a = projected[i];
+            if (!a.highlight || a.z < 0) continue;
+            for (let j = i + 1; j < projected.length; j++) {
+              const b = projected[j];
+              if (!b.highlight || b.z < 0) continue;
+              const dx = a.sx - b.sx;
+              const dy = a.sy - b.sy;
+              if (dx * dx + dy * dy < 6500) {
+                globeCtx.beginPath();
+                globeCtx.moveTo(a.sx, a.sy);
+                globeCtx.lineTo(b.sx, b.sy);
+                globeCtx.stroke();
+              }
+            }
+          }
+
+          projected.forEach(p => {
+            globeCtx.fillStyle = p.highlight
+              ? `rgba(0, 255, 136, ${p.alpha.toFixed(2)})`
+              : `rgba(0, 240, 255, ${p.alpha.toFixed(2)})`;
+            globeCtx.beginPath();
+            globeCtx.arc(p.sx, p.sy, p.size, 0, Math.PI * 2);
+            globeCtx.fill();
+          });
+        }
+
+        requestAnimationFrame(renderGlobe);
+      }
+
+      // =========================================================================
+      // INITIALIZE HUD
+      // =========================================================================
+      syncConnectionBadges();
+      refreshSystemStatus();
+      animateWaveforms();
+      renderGlobe();
+    });
+  </script>
+
+</body>
+</html>
